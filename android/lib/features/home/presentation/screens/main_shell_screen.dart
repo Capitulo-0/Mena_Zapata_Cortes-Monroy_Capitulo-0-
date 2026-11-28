@@ -175,6 +175,24 @@ class _MainShellScreenState extends State<MainShellScreen> {
     }
   }
 
+  Future<void> _refreshHomeData() async {
+    final tasks = <Future<dynamic>>[
+      _loadHomeClubs(),
+      _loadMyClubs(),
+      _loadPersistedFavoriteBooks(),
+      _loadWriterStories(),
+      _refreshUnreadNotifications(),
+    ];
+
+    final library = _remoteLibrary;
+
+    if (library != null) {
+      tasks.add(library.load());
+    }
+
+    await Future.wait<dynamic>(tasks);
+  }
+
   Future<void> _openNotifications() async {
     final repository = widget.notificationRepository;
     if (widget.isGuest) {
@@ -1543,6 +1561,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   List<Widget> _mainScreens() {
     return [
       HomeScreen(
+        onRefresh: _refreshHomeData,
         readingClubRepository: widget.readingClubRepository,
         catalogRepository: widget.catalogRepository,
         userSearchRepository: widget.userSearchRepository,
