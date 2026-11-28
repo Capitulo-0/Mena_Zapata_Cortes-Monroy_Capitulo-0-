@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../../../writer/models/writer_publication.dart';
+import '../../../writer/services/writer_repository.dart';
+import '../../../writer/presentation/screens/published_story_screen.dart';
 
 import '../../../epub/data/epub_store.dart';
 import '../../../epub/data/epub_file_access.dart';
@@ -10,7 +13,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/network/api_client.dart';
 import '../../models/book_review.dart';
+import '../../../social/data/social_api_repository.dart';
+import '../../../social/data/social_book_resolver.dart';
+import '../../../social/models/social_review.dart';
 import '../../models/book_status.dart';
 import '../../models/library_book.dart';
 import '../../models/personal_library_list.dart';
@@ -21,6 +28,7 @@ import '../dialogs/personal_list_dialogs.dart';
 import '../widgets/personal_lists_view.dart';
 import 'library_book_detail_screen.dart';
 import '../widgets/library_book_card.dart';
+import '../widgets/library_saved_community_story_card.dart';
 import '../widgets/library_feedback_widgets.dart';
 import '../widgets/library_header.dart';
 import '../widgets/library_search_field.dart';
@@ -34,6 +42,7 @@ export '../../models/library_book.dart';
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
+    this.socialApi,
     this.onReadBook,
     this.syncController,
     this.onAddBook,
@@ -56,8 +65,13 @@ class LibraryScreen extends StatefulWidget {
     required this.onToggleFavorite,
     this.isGuest = false,
     this.onGuestRestrictedAction,
+    this.savedCommunityStories = const [],
+    this.communityWriterRepository,
+    this.onRemoveCommunityStory,
+    this.onOpenCommunityAuthor,
   });
 
+  final ApiClient? socialApi;
   final LibraryController? syncController;
   final VoidCallback? onAddBook;
   final EpubStore? epubStore;
@@ -81,6 +95,10 @@ class LibraryScreen extends StatefulWidget {
   final Future<bool> Function(BuildContext context, int bookId)? onRemoveBook;
   final bool isGuest;
   final bool dataAvailable;
+  final List<WriterPublication> savedCommunityStories;
+  final CommunityWriterRepository? communityWriterRepository;
+  final Future<void> Function(String id)? onRemoveCommunityStory;
+  final ValueChanged<WriterPublication>? onOpenCommunityAuthor;
   final VoidCallback? onGuestRestrictedAction;
 
   @override
@@ -89,9 +107,34 @@ class LibraryScreen extends StatefulWidget {
 
 class _LibraryScreenState extends State<LibraryScreen> {
   bool _blockGuestAction() {
-    if (!widget.isGuest) return false;
+    if (!widget.isGuest) {
+      return false;
+    }
     widget.onGuestRestrictedAction?.call();
     return true;
+  }
+
+  final Map<int, Future<SocialReview?>> _cardReviews = {};
+  String? _reviewUid;
+  ApiClient? _reviewApi;
+  bool _openingReview = false;
+
+  Future<SocialReview?> _loadOwnReview(LibraryBook book, ApiClient api, String uid) async {
+    final target = await SocialBookResolver(api, expectedUid: uid).fromLibrary(book);
+    return SocialApiRepository(api, expectedUid: uid).ownReview(target);
+  }
+
+  void _invalidateCardReview(int bookId) {
+    if (mounted) setState(() => _cardReviews.remove(bookId));
+  }
+
+  @override
+  void didUpdateWidget(covariant LibraryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.socialApi != widget.socialApi || oldWidget.isGuest != widget.isGuest ||
+        oldWidget.books != widget.books || oldWidget.statuses != widget.statuses) {
+      _cardReviews.clear();
+    }
   }
 
   final TextEditingController _searchController = TextEditingController();
@@ -101,6 +144,44 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _filter = 'leyendo';
   String _query = '';
   bool _showFinishSuccess = false;
+  String? _openingSavedStory;
+
+  Future<void> _openSavedStory(WriterPublication publication) async {
+    if (_openingSavedStory != null ||
+        widget.communityWriterRepository == null) {
+      return;
+    }
+    setState(() => _openingSavedStory = publication.id);
+    try {
+      final story = await widget.communityWriterRepository!
+          .readPublication(publication.id);
+      if (!mounted) {
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PublishedStoryScreen(
+          socialApi: widget.socialApi,
+          isGuest: widget.isGuest,
+          onGuestRestrictedAction: widget.onGuestRestrictedAction,
+            story: story,
+            currentUsername: widget.currentUsername,
+            authorUsername: publication.author,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No pudimos abrir esta historia.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _openingSavedStory = null);
+      }
+    }
+  }
 
   final List<PersonalLibraryList> _personalLists = <PersonalLibraryList>[];
 
@@ -140,11 +221,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return result;
   }
 
+  // Las historias guardadas son publicaciones de Writer, no libros del catálogo.
+  // Se muestran solamente en «Por leer» y respetan la búsqueda de Library.
+  List<WriterPublication> get _filteredSavedStories {
+    if (_filter != 'porLeer' || widget.isGuest) {
+      return const <WriterPublication>[];
+    }
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) {
+      return widget.savedCommunityStories;
+    }
+    return widget.savedCommunityStories.where((story) {
+      return story.title.toLowerCase().contains(query) ||
+          story.author.toLowerCase().contains(query) ||
+          story.genre.toLowerCase().contains(query);
+    }).toList();
+  }
+
   int _count(BookStatus status) {
     return _booksInLibrary
             .where((b) => widget.statuses[b.id] == status)
             .length +
-        _epubBooks.where((b) => _epubStatus(b) == status).length;
+        _epubBooks.where((b) => _epubStatus(b) == status).length +
+        (status == BookStatus.porLeer && !widget.isGuest
+            ? widget.savedCommunityStories.length
+            : 0);
   }
 
   BookStatus _epubStatus(ImportedEpub book) => book.cfi.isEmpty
@@ -263,10 +364,22 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               if (widget.dataAvailable &&
                   _filteredBooks.isEmpty &&
-                  _filteredEpubs.isEmpty)
+                  _filteredEpubs.isEmpty &&
+                  _filteredSavedStories.isEmpty)
                 _buildEmptyState()
               else ...[
                 ..._filteredBooks.map(_buildBookCard),
+                ..._filteredSavedStories.map(
+                  (story) => LibrarySavedCommunityStoryCard(
+                    key: ValueKey('library-saved-story-${story.id}'),
+                    story: story,
+                    loading: _openingSavedStory == story.id,
+                    onRead: () => _openSavedStory(story),
+                    onAuthorTap: widget.onOpenCommunityAuthor == null
+                        ? null
+                        : () => widget.onOpenCommunityAuthor!(story),
+                  ),
+                ),
                 ..._filteredEpubs.map(buildEpubCard),
               ],
             ] else
@@ -333,48 +446,71 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Widget _buildEmptyState() {
     return LibraryEmptyState(
-      libraryEmpty: _booksInLibrary.isEmpty && _epubBooks.isEmpty,
+      libraryEmpty: _booksInLibrary.isEmpty &&
+          _epubBooks.isEmpty &&
+          widget.savedCommunityStories.isEmpty,
     );
   }
 
   Widget _buildBookCard(LibraryBook book) {
     final status = widget.statuses[book.id] ?? BookStatus.porLeer;
     final progress = widget.progresses[book.id] ?? 0;
-    final review = widget.reviews[book.id];
+    final api = widget.socialApi;
+    final uid = widget.isGuest ? null : api?.auth.currentUser?.uid;
+    if (_reviewUid != uid || _reviewApi != api) {
+      _cardReviews.clear();
+      _reviewUid = uid;
+      _reviewApi = api;
+    }
+    return FutureBuilder<SocialReview?>(
+      key: ValueKey('review-$uid-${book.id}'),
+      future: api == null || uid == null || status != BookStatus.leido
+          ? null
+          : _cardReviews.putIfAbsent(book.id, () => _loadOwnReview(book, api, uid)),
+      builder: (context, snapshot) {
+        final own = uid != null && api?.auth.currentUser?.uid == uid &&
+                snapshot.connectionState == ConnectionState.done && !snapshot.hasError
+            ? snapshot.data : null;
+        final review = own == null ? null : BookReview(
+          rating: own.rating, text: own.reviewText ?? '',
+          isPublic: own.visibility == ReviewVisibility.public,
+        );
+        return LibraryBookCard(
+          book: book,
+          status: status,
+          progress: progress,
+          review: review,
+          reviewOnlyMe: own?.visibility == ReviewVisibility.private,
+          onOpen: () => _openBookDetail(book),
+          onRemove: widget.onRemoveBook == null ? null : () => _removeBook(book),
+          onStartReading: () async {
+            await widget.onReadBook?.call(context, book.id);
+            if (mounted) setState(() {});
+          },
+          onAdvance: () async {
+            await widget.onReadBook?.call(context, book.id);
 
-    return LibraryBookCard(
-      book: book,
-      status: status,
-      progress: progress,
-      review: review,
-      onOpen: () => _openBookDetail(book),
-      onRemove: widget.onRemoveBook == null ? null : () => _removeBook(book),
-      onStartReading: () async {
-        await widget.onReadBook?.call(context, book.id);
-        if (mounted) setState(() {});
+            if (mounted) setState(() {});
+          },
+          onFinish: () async {
+            await widget.onStatusChanged(book.id, BookStatus.leido);
+            if (!mounted || widget.statuses[book.id] != BookStatus.leido) return;
+
+            setState(() {
+              _showFinishSuccess = true;
+            });
+
+            Future<void>.delayed(const Duration(milliseconds: 2500), () {
+              if (!mounted) return;
+
+              setState(() {
+                _showFinishSuccess = false;
+              });
+            });
+          },
+          onReviewTap: () => _openReviewEditor(book),
+        );
       },
-      onAdvance: () async {
-        await widget.onReadBook?.call(context, book.id);
-
-        if (mounted) setState(() {});
-      },
-      onFinish: () async {
-        await widget.onStatusChanged(book.id, BookStatus.leido);
-        if (!mounted || widget.statuses[book.id] != BookStatus.leido) return;
-
-        setState(() {
-          _showFinishSuccess = true;
-        });
-
-        Future<void>.delayed(const Duration(milliseconds: 2500), () {
-          if (!mounted) return;
-
-          setState(() {
-            _showFinishSuccess = false;
-          });
-        });
-      },
-      onReviewTap: () => _openReviewEditor(book),
     );
   }
 
@@ -851,10 +987,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return removed;
   }
 
-  void _openBookDetail(LibraryBook book) {
-    Navigator.of(context).push(
+  Future<void> _openBookDetail(LibraryBook book) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LibraryBookDetailScreen(
+          socialApi: widget.socialApi,
           book: book,
           readStatus: () => widget.statuses[book.id],
           readProgress: () => widget.progresses[book.id] ?? 0,
@@ -888,21 +1025,55 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       ),
     );
+    _invalidateCardReview(book.id);
   }
 
-  void _openReviewEditor(LibraryBook book) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return LibraryReviewDialog(
-          initial: widget.reviews[book.id],
+  Future<void> _openReviewEditor(LibraryBook book) async {
+    if (_blockGuestAction() || _openingReview) return;
+    final api = widget.socialApi;
+    final uid = api?.auth.currentUser?.uid;
+    if (api == null || uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Inicia sesión para calificar el libro.')),
+      );
+      return;
+    }
+    _openingReview = true;
+    try {
+      final target = await SocialBookResolver(api, expectedUid: uid).fromLibrary(book);
+      final repository = SocialApiRepository(api, expectedUid: uid);
+      final own = await repository.ownReview(target);
+      if (!mounted || widget.socialApi != api || api.auth.currentUser?.uid != uid) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => LibraryReviewDialog(
+          initial: own == null ? null : BookReview(
+            rating: own.rating, text: own.reviewText ?? '',
+            isPublic: own.visibility == ReviewVisibility.public,
+          ),
           bookTitle: book.title,
-          onSave: (review) {
-            widget.onReviewSaved(book.id, review);
-            setState(() {});
+          onSave: (_) {},
+          onlyMe: own?.visibility == ReviewVisibility.private,
+          onSaveReal: (review) async {
+            if (api.auth.currentUser?.uid != uid) throw ApiFailure.forStatus(401);
+            await repository.saveReview(target, rating: review.rating,
+              reviewText: review.text,
+              visibility: review.isPublic ? ReviewVisibility.public
+                  : own?.visibility == ReviewVisibility.private
+                      ? ReviewVisibility.private : ReviewVisibility.anonymous);
           },
-        );
-      },
-    );
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(error is ApiFailure ? error.message : 'No pudimos cargar tu reseña.'),
+        ));
+      }
+    } finally {
+      _openingReview = false;
+      _invalidateCardReview(book.id);
+    }
   }
 }
