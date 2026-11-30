@@ -9,7 +9,7 @@ import '../../../auth/domain/domain_user.dart';
 import '../../../../core/network/api_client.dart';
 import '../widgets/profile_gender_preference.dart';
 import '../widgets/profile_privacy_store.dart';
-import '../widgets/profile_blocked_users_store.dart';
+import '../../data/user_block_repository.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/data/account_repository.dart';
 
@@ -50,6 +50,8 @@ class SettingsScreen extends StatefulWidget {
     required this.onProfileSaved,
     this.onProfileUpdated,
     this.accountRepository,
+    this.blocks,
+    this.onBlocksChanged,
     this.initialName = 'Constanza Mena',
     this.initialUsername = '@constanza.lectora',
     this.initialBiography =
@@ -71,6 +73,8 @@ class SettingsScreen extends StatefulWidget {
   final ProfileSavedCallback onProfileSaved;
   final ValueChanged<DomainUser>? onProfileUpdated;
   final AccountRepository? accountRepository;
+  final UserBlockRepository? blocks;
+  final VoidCallback? onBlocksChanged;
 
   final String initialName;
   final String initialUsername;
@@ -111,8 +115,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   bool _privacyUpdating = false;
 
-  List<Map<String, String>> get _blockedUsers =>
-      ProfileBlockedUsersStore.blockedUsers.value;
+  List<BlockedUser> _blockedUsers = const [];
+  bool _blocksLoading = false;
+  bool _blocksError = false;
+  int _blocksGeneration = 0;
+  int? _unblockingId;
+
+  Future<void> _loadBlocks() async {
+    final repository = widget.blocks;
+    final generation = ++_blocksGeneration;
+    if (repository == null) return;
+    setState(() {
+      _blocksLoading = true;
+      _blocksError = false;
+    });
+    try {
+      final users = await repository.list();
+      if (!mounted || generation != _blocksGeneration) return;
+      setState(() => _blockedUsers = users);
+    } catch (_) {
+      if (mounted && generation == _blocksGeneration) {
+        setState(() => _blocksError = true);
+      }
+    } finally {
+      if (mounted && generation == _blocksGeneration) {
+        setState(() => _blocksLoading = false);
+      }
+    }
+  }
+
+  Future<void> _unblock(BlockedUser user) async {
+    final repository = widget.blocks;
+    if (repository == null || _unblockingId != null) return;
+    setState(() => _unblockingId = user.id);
+    try {
+      if (await _confirmUnblockUser(user) != true ||
+          !mounted ||
+          widget.blocks?.ownerUid != repository.ownerUid) {
+        return;
+      }
+      await repository.unblock(user.id);
+      if (!mounted || widget.blocks?.ownerUid != repository.ownerUid) return;
+      setState(
+        () => _blockedUsers = _blockedUsers
+            .where((entry) => entry.id != user.id)
+            .toList(),
+      );
+      widget.onBlocksChanged?.call();
+      await _loadBlocks();
+      if (mounted && widget.blocks?.ownerUid == repository.ownerUid) {
+        _showSettingsSuccessMessage('Se desbloqueó ${user.handle}');
+      }
+    } catch (_) {
+      if (mounted && widget.blocks?.ownerUid == repository.ownerUid) {
+        _showMessage('No pudimos desbloquear a este usuario. Reinténtalo.');
+      }
+    } finally {
+      if (mounted && widget.blocks?.ownerUid == repository.ownerUid) {
+        setState(() => _unblockingId = null);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.blocks?.ownerUid != widget.blocks?.ownerUid) {
+      _blocksGeneration++;
+      _blockedUsers = const [];
+      _unblockingId = null;
+      _blocksLoading = false;
+      _blocksError = false;
+      _loadBlocks();
+    }
+  }
 
   Color get _background =>
       widget.isDarkMode ? AppColors.darkBackground : AppColors.background;
@@ -196,6 +272,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _readingFormat = widget.initialReadingFormat;
     _annualGoal = widget.initialAnnualGoal;
     _loadClubCreationPermission();
+    _loadBlocks();
   }
 
   @override

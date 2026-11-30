@@ -17,7 +17,8 @@ class ProfileAccessPolicyTests {
 
     private final UserRepository users = mock(UserRepository.class);
     private final UserFollowRepository follows = mock(UserFollowRepository.class);
-    private final ProfileAccessPolicy policy = new ProfileAccessPolicy(users, follows);
+    private final ProfileAccessPolicy policy = new ProfileAccessPolicy(users, follows,
+            mock(com.capitulo0.backend.block.UserBlockPolicy.class));
 
     private User profile(boolean isPrivate) {
         User owner = User.create();

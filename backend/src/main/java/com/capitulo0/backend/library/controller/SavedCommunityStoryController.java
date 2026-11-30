@@ -38,7 +38,7 @@ public class SavedCommunityStoryController {
     public void add(@PathVariable String id) {
         if (!id.matches("[a-zA-Z0-9_-]{1,64}")) throw ApiException.invalid("Identificador de historia no valido");
         Long userId = current.require().getId();
-        writer.published(id); // Reject drafts, deleted or unpublished stories.
+        writer.published(id, userId); // Reject drafts, deleted or unpublished stories.
         saved.saveIfMissing(userId, id);
     }
 

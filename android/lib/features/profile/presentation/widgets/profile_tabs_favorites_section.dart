@@ -149,13 +149,15 @@ extension _ProfileTabsFavoritesSection on _ProfileScreenState {
     );
   }
 
-  void _openFavoriteCommunityStory(WriterStory story) {
+  Future<void> _openFavoriteCommunityStory(WriterStory story) async {
     if (widget.readOnly) return;
+    final visible = await _loadVisibleCommunityStory(story);
+    if (!mounted || visible == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PublishedStoryScreen(
           socialApi: widget.socialApi,
-          story: story,
+          story: visible,
           currentUsername: widget.username,
           initiallyFavorite: true,
           onToggleFavorite: () {

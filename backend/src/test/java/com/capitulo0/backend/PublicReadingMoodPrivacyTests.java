@@ -22,7 +22,8 @@ class PublicReadingMoodPrivacyTests {
     private final ProfileAccessPolicy access = mock(ProfileAccessPolicy.class);
     private final OrganizerVerificationRepository verifications = mock(OrganizerVerificationRepository.class);
     private final PublicProfileService profiles = new PublicProfileService(
-        current, users, library, follows, access, verifications);
+        current, users, library, follows, access, verifications,
+        mock(com.capitulo0.backend.block.UserBlockPolicy.class));
 
     private User setup() {
         var maria = User.create();

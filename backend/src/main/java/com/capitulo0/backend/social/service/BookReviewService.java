@@ -1,6 +1,7 @@
 package com.capitulo0.backend.social.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
+import com.capitulo0.backend.block.UserBlockPolicy;
 import com.capitulo0.backend.catalog.book.repository.BookRepository;
 import com.capitulo0.backend.common.exception.ApiException;
 import com.capitulo0.backend.social.dto.*;
@@ -19,36 +20,42 @@ import java.util.Optional;
 
 @Service
 public class BookReviewService {
+    private final UserBlockPolicy blocks;
     private final BookReviewRepository reviews;
     private final BookRepository books;
     private final UserRepository users;
     private final CurrentUserService current;
 
     public BookReviewService(BookReviewRepository reviews, BookRepository books,
-                             UserRepository users, CurrentUserService current) {
+                             UserRepository users, CurrentUserService current, UserBlockPolicy blocks) {
         this.reviews = reviews;
         this.books = books;
         this.users = users;
         this.current = current;
+        this.blocks = blocks;
     }
 
     @Transactional(readOnly = true)
     public List<BookReviewResponse> list(Long bookId) {
         Long viewer = current.require().getId();
         requireBook(bookId);
+        var blocked = blocks.counterparts(viewer);
         return reviews.findByBookIdAndVisibilityInAndReviewTextIsNotNullOrderByUpdatedAtDescIdDesc(
                 bookId, List.of(ReviewVisibility.PUBLIC, ReviewVisibility.ANONYMOUS))
-                .stream().filter(r -> r.getReviewText() != null && !r.getReviewText().isBlank())
+                .stream().filter(r -> !blocked.contains(r.getUserId()))
+                .filter(r -> r.getReviewText() != null && !r.getReviewText().isBlank())
                 .map(r -> publicResponse(r, viewer)).toList();
     }
 
     @Transactional(readOnly = true)
     public BookRatingSummaryResponse summary(Long bookId) {
-        current.require();
+        Long viewer = current.require().getId();
         requireBook(bookId);
-        Double average = reviews.averageRating(bookId);
-        return new BookRatingSummaryResponse(bookId, average == null ? 0.0 : average,
-                reviews.countByBookId(bookId));
+        var blocked = blocks.counterparts(viewer);
+        var stats = reviews.findByBookId(bookId).stream()
+                .filter(review -> !blocked.contains(review.getUserId()))
+                .mapToInt(BookReview::getRating).summaryStatistics();
+        return new BookRatingSummaryResponse(bookId, stats.getAverage(), stats.getCount());
     }
 
     @Transactional(readOnly = true)

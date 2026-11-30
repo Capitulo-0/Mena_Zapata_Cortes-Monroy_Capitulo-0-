@@ -4,7 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../follow/data/follow_repository.dart';
+import '../../../writer/models/writer_story.dart';
 import '../../data/public_profile_repository.dart';
+import '../../data/user_block_repository.dart';
 import '../../domain/public_profile.dart';
 import '../../domain/public_profile_activity.dart';
 import '../widgets/profile_main_card.dart';
@@ -17,9 +19,15 @@ class PublicProfileScreen extends StatefulWidget {
     required this.username,
     required this.repository,
     this.followRepository,
+    this.blocks,
+    this.readCommunityStory,
+    this.onBlocksChanged,
   });
 
   final String username;
+  final UserBlockRepository? blocks;
+  final Future<WriterStory> Function(String)? readCommunityStory;
+  final VoidCallback? onBlocksChanged;
   final PublicProfileRepository repository;
 
   /// Se conectará desde MainShellScreen en el próximo paso.
@@ -37,6 +45,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool _changingFollow = false;
   String? _followError;
   int _followGeneration = 0;
+  bool _changingBlock = false;
+  int _blockGeneration = 0;
 
   @override
   void initState() {
@@ -49,11 +59,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   void didUpdateWidget(covariant PublicProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.username != widget.username ||
-        oldWidget.repository != widget.repository) {
+        oldWidget.repository != widget.repository ||
+        oldWidget.blocks?.ownerUid != widget.blocks?.ownerUid) {
+      _blockGeneration++;
+      _changingBlock = false;
       _loadProfile();
     }
     if (oldWidget.username != widget.username ||
-        oldWidget.followRepository != widget.followRepository) {
+        oldWidget.followRepository != widget.followRepository ||
+        oldWidget.blocks?.ownerUid != widget.blocks?.ownerUid) {
       _loadFollowStatus();
     }
   }
@@ -62,6 +76,83 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     _profileFuture = widget.repository.getProfile(widget.username);
     _activityFuture = null;
   }
+
+  Future<void> _changeBlock(PublicProfile profile) async {
+    final repository = widget.blocks;
+    final generation = _blockGeneration;
+    if (repository == null || _changingBlock) return;
+    if (!profile.blockedByMe) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('¿Bloquear a @${profile.username}?'),
+          content: const Text(
+            'Se restringirán el perfil y las interacciones entre ambas cuentas.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Bloquear'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    if (!mounted || generation != _blockGeneration || _changingBlock) {
+      return;
+    }
+    setState(() => _changingBlock = true);
+    try {
+      if (profile.blockedByMe) {
+        await repository.unblock(profile.id);
+      } else {
+        await repository.block(profile.id);
+      }
+      if (!mounted || generation != _blockGeneration) {
+        return;
+      }
+      widget.onBlocksChanged?.call();
+      _retry();
+    } catch (error) {
+      if (!mounted || generation != _blockGeneration) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiFailure
+                ? error.message
+                : 'No pudimos actualizar el bloqueo.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted && generation == _blockGeneration) {
+        setState(() => _changingBlock = false);
+      }
+    }
+  }
+
+  Widget _blockAction(PublicProfile profile) => TextButton.icon(
+    onPressed: _changingBlock ? null : () => _changeBlock(profile),
+    icon: Icon(
+      profile.blockedByMe ? Icons.lock_open_rounded : Icons.block_outlined,
+    ),
+    label: Text(profile.blockedByMe ? 'Desbloquear' : 'Bloquear'),
+  );
+
+  Widget _profileActions(BuildContext context, PublicProfile profile) =>
+      widget.blocks == null
+      ? _buildFollowButton(context)
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_buildFollowButton(context), _blockAction(profile)],
+        );
 
   void _retry() {
     setState(_loadProfile);
@@ -370,6 +461,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               return Center(child: CircularProgressIndicator(color: gold));
             }
 
+            if (snapshot.error case ApiFailure(statusCode: 404)) {
+              return const Center(child: Text('Perfil no disponible'));
+            }
             if (snapshot.hasError || !snapshot.hasData) {
               return Center(
                 child: Padding(
@@ -401,6 +495,26 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             final name = displayName == null || displayName.isEmpty
                 ? profile.username
                 : displayName;
+            if (profile.blockedByMe) {
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
+                children: [
+                  _buildHeader(context, isPrivate: false),
+                  ListTile(
+                    leading: CircleAvatar(
+                      foregroundImage: profile.avatarUrl == null
+                          ? null
+                          : NetworkImage(profile.avatarUrl!),
+                      child: const Icon(Icons.person_outline),
+                    ),
+                    title: Text(name),
+                    subtitle: Text('@${profile.username}'),
+                  ),
+                  const Center(child: Text('Usuario bloqueado')),
+                  if (widget.blocks != null) _blockAction(profile),
+                ],
+              );
+            }
             // Una respuesta previa no debe mantener desbloqueado un perfil
             // privado si se cancela el seguimiento o cambia la relación.
             final canViewContent =
@@ -455,6 +569,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     return ProfileScreen(
                       key: ValueKey('reader-${profile.username}'),
                       readOnly: true,
+                      readCommunityStory: widget.readCommunityStory,
                       verifiedOrganizer: profile.verifiedOrganizer,
                       readingMood: profile.readingMood,
                       visitorIsPrivate: profile.isPrivate,
@@ -462,7 +577,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         context,
                         isPrivate: profile.isPrivate,
                       ),
-                      visitorAction: _buildFollowButton(context),
+                      visitorAction: _profileActions(context, profile),
                       visitorFollowersCount: profile.followersCount,
                       visitorFollowingCount: profile.followingCount,
                       followRepository: widget.followRepository,
@@ -502,6 +617,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               return ProfileScreen(
                 key: ValueKey('reader-${profile.username}'),
                 readOnly: true,
+                readCommunityStory: widget.readCommunityStory,
                 verifiedOrganizer: profile.verifiedOrganizer,
                 readingMood: profile.readingMood,
                 visitorIsPrivate: profile.isPrivate,
@@ -509,7 +625,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   context,
                   isPrivate: profile.isPrivate,
                 ),
-                visitorAction: _buildFollowButton(context),
+                visitorAction: _profileActions(context, profile),
                 visitorFollowersCount: profile.followersCount,
                 visitorFollowingCount: profile.followingCount,
                 followRepository: widget.followRepository,
@@ -568,6 +684,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   const SizedBox(height: 12),
                   _buildFollowButton(context),
                 ],
+                if (widget.blocks != null) _blockAction(profile),
                 const SizedBox(height: 12),
                 if (!canViewContent)
                   _buildPrivateNotice(context, profile.username)
