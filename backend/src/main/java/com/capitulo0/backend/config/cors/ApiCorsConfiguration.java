@@ -1,6 +1,7 @@
 package com.capitulo0.backend.config.cors;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,11 @@ public class ApiCorsConfiguration {
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        CorsConfiguration readingMoodConfiguration = new CorsConfiguration(configuration);
+        List<String> readingMoodMethods = new ArrayList<>(configuration.getAllowedMethods());
+        readingMoodMethods.add("PUT");
+        readingMoodConfiguration.setAllowedMethods(readingMoodMethods);
+        source.registerCorsConfiguration("/api/me/reading-mood", readingMoodConfiguration);
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
     }
