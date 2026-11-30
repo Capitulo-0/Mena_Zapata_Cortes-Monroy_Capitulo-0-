@@ -22,7 +22,7 @@ import 'features/auth/presentation/screens/session_preparation_screen.dart';
 import 'features/home/presentation/screens/main_shell_screen.dart';
 import 'features/library/presentation/widgets/book_interaction_store.dart';
 import 'features/profile/presentation/widgets/profile_gender_preference.dart';
-import 'features/profile/presentation/widgets/profile_blocked_users_store.dart';
+import 'features/profile/data/user_block_repository.dart';
 
 enum AppStage { splash, auth, preparing, main }
 
@@ -110,7 +110,6 @@ class _CapituloCeroAppState extends State<CapituloCeroApp> {
       BookInteractionStore.clear();
       ProfileGenderStore.value = ProfileGender.preferNotToSay;
       ProfileGenderStore.customGender = null;
-      ProfileBlockedUsersStore.blockedUsers.value = [];
     }
     setState(() {});
   }
@@ -220,6 +219,9 @@ class _CapituloCeroAppState extends State<CapituloCeroApp> {
             profileUser: widget.session.user,
             accountRepository: guest ? null : _accountRepository,
             userSearchRepository: guest ? null : _userSearchRepository,
+            userBlockRepository: guest
+                ? null
+                : UserBlockRepository(_accountApi, ownerUid: scope),
             publicProfileRepository: guest ? null : _publicProfileRepository,
             notificationRepository: guest ? null : _notificationRepository,
             verificationRepository: guest ? null : _verificationRepository,

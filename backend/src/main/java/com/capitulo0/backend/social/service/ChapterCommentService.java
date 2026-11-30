@@ -1,6 +1,7 @@
 package com.capitulo0.backend.social.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
+import com.capitulo0.backend.block.UserBlockPolicy;
 import com.capitulo0.backend.writer.WriterService;
 import com.capitulo0.backend.writer.WriterStoryRepository;
 import com.capitulo0.backend.common.exception.ApiException;
@@ -17,6 +18,7 @@ import java.util.*;
 
 @Service
 public class ChapterCommentService {
+    private final UserBlockPolicy blocks;
     private final ChapterCommentRepository comments;
     private final ChapterCommentLikeRepository likes;
     private final ChapterCommentReportRepository reports;
@@ -27,7 +29,7 @@ public class ChapterCommentService {
 
     public ChapterCommentService(ChapterCommentRepository comments, ChapterCommentLikeRepository likes,
                               ChapterCommentReportRepository reports, WriterService writer, WriterStoryRepository stories,
-                              UserRepository users, CurrentUserService current) {
+                              UserRepository users, CurrentUserService current, UserBlockPolicy blocks) {
         this.comments = comments;
         this.likes = likes;
         this.reports = reports;
@@ -35,16 +37,15 @@ public class ChapterCommentService {
         this.stories = stories;
         this.users = users;
         this.current = current;
+        this.blocks = blocks;
     }
 
     @Transactional(readOnly = true)
     public List<ChapterCommentResponse> list(String storyKey, String chapterId) {
         Long viewer = current.require().getId();
-        requireChapter(storyKey, chapterId);
+        requireChapter(storyKey, chapterId, viewer);
         boolean moderator = canModerate(storyKey, viewer);
-        List<ChapterComment> visible = moderator
-                ? comments.findByStoryKeyAndChapterIdOrderByCreatedAtAscIdAsc(storyKey, chapterId)
-                : visibleComments(storyKey, chapterId);
+        List<ChapterComment> visible = visibleComments(storyKey, chapterId, viewer, moderator);
         Map<Long, Long> replyCounts = new HashMap<>();
         for (ChapterComment comment : visible) {
             if (comment.getParentId() != null) {
@@ -59,10 +60,10 @@ public class ChapterCommentService {
     @Transactional
     public ChapterCommentResponse create(String storyKey, String chapterId, CreateChapterCommentRequest request) {
         Long owner = current.require().getId();
-        requireChapter(storyKey, chapterId);
+        requireChapter(storyKey, chapterId, owner);
         String content = validatedText(request.content(), 220);
         if (request.parentId() != null) {
-            requireActive(storyKey, chapterId, request.parentId());
+            requireVisibleTarget(storyKey, chapterId, request.parentId(), owner);
         }
         ChapterComment saved = comments.saveAndFlush(new ChapterComment(storyKey, chapterId, owner,
                 request.parentId(), content, request.anonymous()));
@@ -72,18 +73,18 @@ public class ChapterCommentService {
     @Transactional
     public ChapterCommentResponse update(String storyKey, String chapterId, Long commentId, UpdateChapterCommentRequest request) {
         Long owner = current.require().getId();
-        requireChapter(storyKey, chapterId);
+        requireChapter(storyKey, chapterId, owner);
         ChapterComment comment = requireActive(storyKey, chapterId, commentId);
         requireOwner(comment, owner);
         comment.edit(validatedText(request.content(), 220), request.anonymous());
         comments.saveAndFlush(comment);
-        return response(comment, owner, replyCount(storyKey, chapterId, commentId), new HashMap<>(), canModerate(storyKey, owner));
+        return response(comment, owner, replyCount(storyKey, chapterId, commentId, owner), new HashMap<>(), canModerate(storyKey, owner));
     }
 
     @Transactional
     public void delete(String storyKey, String chapterId, Long commentId) {
         Long owner = current.require().getId();
-        requireChapter(storyKey, chapterId);
+        requireChapter(storyKey, chapterId, owner);
         ChapterComment comment = requireComment(storyKey, chapterId, commentId);
         requireOwner(comment, owner);
         if (!comment.isDeleted()) {
@@ -95,29 +96,29 @@ public class ChapterCommentService {
     @Transactional
     public void like(String storyKey, String chapterId, Long commentId) {
         Long owner = current.require().getId();
-        requireChapter(storyKey, chapterId);
-        requireActive(storyKey, chapterId, commentId);
+        requireChapter(storyKey, chapterId, owner);
+        requireVisibleTarget(storyKey, chapterId, commentId, owner);
         likes.saveIfMissing(commentId, owner);
     }
 
     @Transactional
     public void unlike(String storyKey, String chapterId, Long commentId) {
         Long owner = current.require().getId();
-        requireChapter(storyKey, chapterId);
-        requireActive(storyKey, chapterId, commentId);
+        requireChapter(storyKey, chapterId, owner);
+        requireVisibleTarget(storyKey, chapterId, commentId, owner);
         likes.removeLike(commentId, owner);
     }
 
     @Transactional
     public void report(String storyKey, String chapterId, Long commentId, ChapterCommentReportRequest request) {
         Long owner = current.require().getId();
-        requireChapter(storyKey, chapterId);
-        requireActive(storyKey, chapterId, commentId);
+        requireChapter(storyKey, chapterId, owner);
+        requireVisibleTarget(storyKey, chapterId, commentId, owner);
         reports.saveIfMissing(commentId, owner, validatedText(request.reason(), 500));
     }
 
-    private void requireChapter(String storyKey, String chapterId) {
-        if (writer.published(storyKey).chapters().stream().noneMatch(c -> Objects.equals(c.id(), chapterId))) {
+    private void requireChapter(String storyKey, String chapterId, Long viewer) {
+        if (writer.published(storyKey, viewer).chapters().stream().noneMatch(c -> Objects.equals(c.id(), chapterId))) {
             throw ApiException.notFound("Capitulo");
         }
     }
@@ -129,12 +130,14 @@ public class ChapterCommentService {
     @Transactional
     public void setVisibility(String storyKey, String chapterId, Long commentId, boolean hidden) {
         Long viewer = current.require().getId();
-        requireChapter(storyKey, chapterId);
+        requireChapter(storyKey, chapterId, viewer);
         if (!canModerate(storyKey, viewer)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Acceso denegado");
         }
         ChapterComment comment = requireComment(storyKey, chapterId, commentId);
-        if (comment.isDeleted()) throw ApiException.notFound("Comentario");
+        if (comment.isDeleted() || blocks.hasBlockBetween(viewer, comment.getUserId())) {
+            throw ApiException.notFound("Comentario");
+        }
         comment.setHidden(hidden);
         comments.saveAndFlush(comment);
     }
@@ -142,6 +145,15 @@ public class ChapterCommentService {
     private ChapterComment requireComment(String storyKey, String chapterId, Long commentId) {
         return comments.findByIdAndStoryKeyAndChapterId(commentId, storyKey, chapterId)
                 .orElseThrow(() -> ApiException.notFound("Comentario"));
+    }
+
+    private void requireVisibleTarget(String storyKey, String chapterId, Long commentId, Long viewer) {
+        var blocked = blocks.counterparts(viewer);
+        var node = requireActive(storyKey, chapterId, commentId);
+        while (node != null) {
+            if (blocked.contains(node.getUserId())) throw ApiException.notFound("Comentario");
+            node = node.getParentId() == null ? null : requireComment(storyKey, chapterId, node.getParentId());
+        }
     }
 
     private ChapterComment requireActive(String storyKey, String chapterId, Long commentId) {
@@ -176,7 +188,8 @@ public class ChapterCommentService {
         return text.strip();
     }
 
-    private List<ChapterComment> visibleComments(String storyKey, String chapterId) {
+    private List<ChapterComment> visibleComments(String storyKey, String chapterId, Long viewer, boolean moderator) {
+        var blocked = blocks.counterparts(viewer);
         List<ChapterComment> all = comments.findByStoryKeyAndChapterIdOrderByCreatedAtAscIdAsc(storyKey, chapterId);
         Map<Long, ChapterComment> byId = new HashMap<>();
         for (ChapterComment comment : all) byId.put(comment.getId(), comment);
@@ -184,7 +197,7 @@ public class ChapterCommentService {
             Set<Long> visited = new HashSet<>();
             ChapterComment node = comment;
             while (node != null) {
-                if (node.isHidden() || !visited.add(node.getId())) return false;
+                if (blocked.contains(node.getUserId()) || (!moderator && node.isHidden()) || !visited.add(node.getId())) return false;
                 if (node.getParentId() == null) return true;
                 node = byId.get(node.getParentId());
             }
@@ -192,8 +205,8 @@ public class ChapterCommentService {
         }).toList();
     }
 
-    private long replyCount(String storyKey, String chapterId, Long commentId) {
-        return visibleComments(storyKey, chapterId).stream()
+    private long replyCount(String storyKey, String chapterId, Long commentId, Long viewer) {
+        return visibleComments(storyKey, chapterId, viewer, false).stream()
                 .filter(comment -> Objects.equals(comment.getParentId(), commentId)).count();
     }
 

@@ -9,7 +9,14 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
         _settingsCard(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
           children: [
-            if (_blockedUsers.isEmpty)
+            if (_blocksLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (_blocksError)
+              TextButton(
+                onPressed: _loadBlocks,
+                child: const Text('Reintentar'),
+              )
+            else if (_blockedUsers.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   vertical: 32,
@@ -44,7 +51,7 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
                             radius: 20,
                             backgroundColor: _deep,
                             child: Text(
-                              _firstLetter(user['name'] ?? ''),
+                              _firstLetter(user.name),
                               style: GoogleFonts.cinzel(
                                 color: _gold,
                                 fontWeight: FontWeight.w700,
@@ -57,7 +64,7 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  user['name'] ?? '',
+                                  user.name,
                                   style: GoogleFonts.inter(
                                     color: _textPrimary,
                                     fontSize: 10,
@@ -66,7 +73,7 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  user['username'] ?? '',
+                                  user.handle,
                                   style: GoogleFonts.inter(
                                     color: _textSecondary,
                                     fontSize: 8,
@@ -76,21 +83,9 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
                             ),
                           ),
                           OutlinedButton(
-                            onPressed: () async {
-                              final confirmed = await _confirmUnblockUser(user);
-
-                              if (confirmed != true || !mounted) {
-                                return;
-                              }
-
-                              final username = user['username'] ?? '';
-                              ProfileBlockedUsersStore.unblock(username);
-                              _updateState(() {});
-
-                              _showSettingsSuccessMessage(
-                                'Se desbloqueó $username',
-                              );
-                            },
+                            onPressed: _unblockingId == null
+                                ? () => _unblock(user)
+                                : null,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _textPrimary,
                               side: BorderSide(color: _gold),
@@ -120,8 +115,8 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
     );
   }
 
-  Future<bool?> _confirmUnblockUser(Map<String, String> user) {
-    final username = user['username'] ?? '@usuario';
+  Future<bool?> _confirmUnblockUser(BlockedUser user) {
+    final username = user.handle;
 
     return showDialog<bool>(
       context: context,
@@ -181,7 +176,7 @@ extension _SettingsBlockedUsersSection on _SettingsScreenState {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      'Este usuario podrá volver a ver tu perfil y el contenido relacionado a ti.',
+                      'Se quitará tu bloqueo. Los permisos del perfil volverán a aplicarse.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                         color: _textSecondary,

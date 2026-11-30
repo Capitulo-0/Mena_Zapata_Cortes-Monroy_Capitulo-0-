@@ -1,6 +1,7 @@
 package com.capitulo0.backend.social.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
+import com.capitulo0.backend.block.UserBlockPolicy;
 import com.capitulo0.backend.writer.WriterService;
 import com.capitulo0.backend.common.exception.ApiException;
 import com.capitulo0.backend.social.dto.*;
@@ -17,49 +18,55 @@ import java.util.Optional;
 
 @Service
 public class StoryReviewService {
+    private final UserBlockPolicy blocks;
     private final StoryReviewRepository reviews;
     private final WriterService writer;
     private final UserRepository users;
     private final CurrentUserService current;
 
     public StoryReviewService(StoryReviewRepository reviews, WriterService writer,
-                             UserRepository users, CurrentUserService current) {
+                             UserRepository users, CurrentUserService current, UserBlockPolicy blocks) {
         this.reviews = reviews;
         this.writer = writer;
         this.users = users;
         this.current = current;
+        this.blocks = blocks;
     }
 
     @Transactional(readOnly = true)
     public List<StoryReviewResponse> list(String storyKey) {
         Long viewer = current.require().getId();
-        requireStory(storyKey);
+        requireStory(storyKey, viewer);
+        var blocked = blocks.counterparts(viewer);
         return reviews.findByStoryKeyAndVisibilityInAndReviewTextIsNotNullOrderByUpdatedAtDescIdDesc(
                 storyKey, List.of(ReviewVisibility.PUBLIC, ReviewVisibility.ANONYMOUS))
-                .stream().filter(r -> r.getReviewText() != null && !r.getReviewText().isBlank())
+                .stream().filter(r -> !blocked.contains(r.getUserId()))
+                .filter(r -> r.getReviewText() != null && !r.getReviewText().isBlank())
                 .map(r -> publicResponse(r, viewer)).toList();
     }
 
     @Transactional(readOnly = true)
     public StoryRatingSummaryResponse summary(String storyKey) {
-        current.require();
-        requireStory(storyKey);
-        Double average = reviews.averageRating(storyKey);
-        return new StoryRatingSummaryResponse(storyKey, average == null ? 0.0 : average,
-                reviews.countByStoryKey(storyKey));
+        Long viewer = current.require().getId();
+        requireStory(storyKey, viewer);
+        var blocked = blocks.counterparts(viewer);
+        var stats = reviews.findByStoryKey(storyKey).stream()
+                .filter(review -> !blocked.contains(review.getUserId()))
+                .mapToInt(StoryReview::getRating).summaryStatistics();
+        return new StoryRatingSummaryResponse(storyKey, stats.getAverage(), stats.getCount());
     }
 
     @Transactional(readOnly = true)
     public Optional<OwnStoryReviewResponse> own(String storyKey) {
         Long owner = current.require().getId();
-        requireStory(storyKey);
+        requireStory(storyKey, owner);
         return reviews.findByStoryKeyAndUserId(storyKey, owner).map(this::ownResponse);
     }
 
     @Transactional
     public OwnStoryReviewResponse upsert(String storyKey, UpsertStoryReviewRequest request) {
         Long owner = current.require().getId();
-        requireStory(storyKey);
+        requireStory(storyKey, owner);
         if (request == null || request.rating() == null || request.rating() < 1
                 || request.rating() > 5 || request.visibility() == null) {
             throw ApiException.invalid("Calificacion o visibilidad no valida");
@@ -79,15 +86,15 @@ public class StoryReviewService {
     @Transactional
     public void delete(String storyKey) {
         Long owner = current.require().getId();
-        requireStory(storyKey);
+        requireStory(storyKey, owner);
         reviews.removeOwnReview(storyKey, owner);
     }
 
-    private void requireStory(String storyKey) {
+    private void requireStory(String storyKey, Long viewer) {
         if (storyKey == null || storyKey.isBlank()) {
             throw ApiException.notFound("Historia");
         }
-        writer.published(storyKey);
+        writer.published(storyKey, viewer);
     }
 
     private OwnStoryReviewResponse ownResponse(StoryReview r) {

@@ -204,12 +204,29 @@ extension _ProfileWorksBadgesSection on _ProfileScreenState {
     );
   }
 
-  void _openPublishedWork(WriterStory story) {
+  Future<WriterStory?> _loadVisibleCommunityStory(WriterStory story) async {
+    final read = widget.readCommunityStory;
+    if (read == null) return story;
+    try {
+      return await read(story.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Esta historia no está disponible.')),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _openPublishedWork(WriterStory story) async {
+    final visible = widget.readOnly ? await _loadVisibleCommunityStory(story) : story;
+    if (!mounted || visible == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PublishedStoryScreen(
           socialApi: widget.socialApi,
-          story: story,
+          story: visible,
           currentUsername: widget.username,
         ),
       ),

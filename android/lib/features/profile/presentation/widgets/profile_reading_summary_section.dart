@@ -153,7 +153,9 @@ extension _ProfileReadingSummarySection on _ProfileScreenState {
           const SizedBox(height: 11),
           if (genres.isEmpty)
             Text(
-              'Cuando finalices libros, aquí aparecerá tu ADN lector.',
+              _readBooks.isEmpty
+                  ? 'Cuando finalices libros, aquí aparecerá tu ADN lector.'
+                  : 'Tus libros leídos no tienen géneros reconocidos.',
               style: GoogleFonts.inter(color: _textSecondaryColor, fontSize: 8),
             )
           else
@@ -168,7 +170,7 @@ extension _ProfileReadingSummarySection on _ProfileScreenState {
                       children: [
                         Expanded(
                           child: Text(
-                            entry.key,
+                            entry.key.label,
                             style: GoogleFonts.inter(
                               color: _textPrimaryColor,
                               fontSize: 8.5,

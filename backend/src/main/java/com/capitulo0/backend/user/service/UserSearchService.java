@@ -30,7 +30,8 @@ public class UserSearchService {
     public List<UserSearchResponse> search(String query) {
 
         // Solo usuarios autenticados pueden buscar perfiles.
-        current.requireIdentity();
+        String uid = current.requireIdentity().uid();
+        Long viewer = users.findByFirebaseUid(uid).map(com.capitulo0.backend.user.entity.User::getId).orElse(null);
 
         if (query == null || query.isBlank()) {
             return List.of();
@@ -63,6 +64,7 @@ public class UserSearchService {
             normalized,
             pattern,
             prefix,
+            viewer,
             PageRequest.of(0, MAX_RESULTS)
         ).stream()
             .map(user -> new UserSearchResponse(

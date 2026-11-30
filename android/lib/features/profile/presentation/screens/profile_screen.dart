@@ -16,6 +16,7 @@ import '../../../follow/data/follow_repository.dart';
 import '../../../follow/presentation/screens/follow_lists_screen.dart';
 import '../../data/profile_demo_data.dart';
 import '../../data/public_profile_repository.dart';
+import '../../domain/profile_genre_normalizer.dart';
 import '../../domain/reading_mood.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_main_card.dart';
@@ -37,6 +38,7 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     this.onReadBook,
+    this.readCommunityStory,
     this.socialApi,
     this.socialActive = false,
     this.followRepository,
@@ -75,6 +77,7 @@ class ProfileScreen extends StatefulWidget {
     required this.publishedStories,
   });
 
+  final Future<WriterStory> Function(String)? readCommunityStory;
   final ApiClient? socialApi;
   final bool socialActive;
   final Future<int?> Function(BuildContext context, int bookId)? onReadBook;
@@ -393,17 +396,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   int get _booksReadThisYear => _readBooks.length;
 
-  Map<String, int> get _genreCounts {
-    final result = <String, int>{};
+  Map<ProfileGenre, int> get _genreCounts {
+    final result = <ProfileGenre, int>{};
     for (final book in _readBooks) {
-      result.update(book.genre, (value) => value + 1, ifAbsent: () => 1);
+      for (final genre in normalizeProfileGenres(book)) {
+        result.update(genre, (value) => value + 1, ifAbsent: () => 1);
+      }
     }
     return result;
   }
 
-  List<MapEntry<String, int>> get _topGenres {
+  List<MapEntry<ProfileGenre, int>> get _topGenres {
     final entries = _genreCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        return byCount != 0 ? byCount : a.key.index.compareTo(b.key.index);
+      });
     return entries.take(4).toList();
   }
 
