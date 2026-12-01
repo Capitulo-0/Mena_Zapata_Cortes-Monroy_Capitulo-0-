@@ -1,6 +1,7 @@
 package com.capitulo0.backend.social.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
+import com.capitulo0.backend.block.UserBlockPolicy;
 import com.capitulo0.backend.catalog.book.repository.BookRepository;
 import com.capitulo0.backend.common.exception.ApiException;
 import com.capitulo0.backend.social.dto.*;
@@ -16,6 +17,7 @@ import java.util.*;
 
 @Service
 public class BookCommentService {
+    private final UserBlockPolicy blocks;
     private final BookCommentRepository comments;
     private final BookCommentLikeRepository likes;
     private final BookCommentReportRepository reports;
@@ -25,20 +27,21 @@ public class BookCommentService {
 
     public BookCommentService(BookCommentRepository comments, BookCommentLikeRepository likes,
                               BookCommentReportRepository reports, BookRepository books,
-                              UserRepository users, CurrentUserService current) {
+                              UserRepository users, CurrentUserService current, UserBlockPolicy blocks) {
         this.comments = comments;
         this.likes = likes;
         this.reports = reports;
         this.books = books;
         this.users = users;
         this.current = current;
+        this.blocks = blocks;
     }
 
     @Transactional(readOnly = true)
     public List<BookCommentResponse> list(Long bookId) {
         Long viewer = current.require().getId();
         requireBook(bookId);
-        List<BookComment> visible = visibleComments(bookId);
+        List<BookComment> visible = visibleComments(bookId, viewer);
         Map<Long, Long> replyCounts = new HashMap<>();
         for (BookComment comment : visible) {
             if (comment.getParentId() != null) {
@@ -56,7 +59,7 @@ public class BookCommentService {
         requireBook(bookId);
         String content = validatedText(request.content(), 300);
         if (request.parentId() != null) {
-            requireActive(bookId, request.parentId());
+            requireVisibleTarget(bookId, request.parentId(), owner);
         }
         BookComment saved = comments.saveAndFlush(new BookComment(bookId, owner,
                 request.parentId(), content, request.anonymous()));
@@ -70,7 +73,7 @@ public class BookCommentService {
         requireOwner(comment, owner);
         comment.edit(validatedText(request.content(), 300), request.anonymous());
         comments.saveAndFlush(comment);
-        return response(comment, owner, replyCount(bookId, commentId), new HashMap<>());
+        return response(comment, owner, replyCount(bookId, commentId, owner), new HashMap<>());
     }
 
     @Transactional
@@ -87,21 +90,21 @@ public class BookCommentService {
     @Transactional
     public void like(Long bookId, Long commentId) {
         Long owner = current.require().getId();
-        requireActive(bookId, commentId);
+        requireVisibleTarget(bookId, commentId, owner);
         likes.saveIfMissing(commentId, owner);
     }
 
     @Transactional
     public void unlike(Long bookId, Long commentId) {
         Long owner = current.require().getId();
-        requireActive(bookId, commentId);
+        requireVisibleTarget(bookId, commentId, owner);
         likes.removeLike(commentId, owner);
     }
 
     @Transactional
     public void report(Long bookId, Long commentId, BookCommentReportRequest request) {
         Long owner = current.require().getId();
-        requireActive(bookId, commentId);
+        requireVisibleTarget(bookId, commentId, owner);
         reports.saveIfMissing(commentId, owner, validatedText(request.reason(), 500));
     }
 
@@ -114,6 +117,15 @@ public class BookCommentService {
     private BookComment requireComment(Long bookId, Long commentId) {
         return comments.findByIdAndBookId(commentId, bookId)
                 .orElseThrow(() -> ApiException.notFound("Comentario"));
+    }
+
+    private void requireVisibleTarget(Long bookId, Long commentId, Long viewer) {
+        var blocked = blocks.counterparts(viewer);
+        var node = requireActive(bookId, commentId);
+        while (node != null) {
+            if (blocked.contains(node.getUserId())) throw ApiException.notFound("Comentario");
+            node = node.getParentId() == null ? null : requireComment(bookId, node.getParentId());
+        }
     }
 
     private BookComment requireActive(Long bookId, Long commentId) {
@@ -148,7 +160,8 @@ public class BookCommentService {
         return text.strip();
     }
 
-    private List<BookComment> visibleComments(Long bookId) {
+    private List<BookComment> visibleComments(Long bookId, Long viewer) {
+        var blocked = blocks.counterparts(viewer);
         List<BookComment> all = comments.findByBookIdOrderByCreatedAtAscIdAsc(bookId);
         Map<Long, BookComment> byId = new HashMap<>();
         for (BookComment comment : all) byId.put(comment.getId(), comment);
@@ -156,7 +169,7 @@ public class BookCommentService {
             Set<Long> visited = new HashSet<>();
             BookComment node = comment;
             while (node != null) {
-                if (node.isHidden() || !visited.add(node.getId())) return false;
+                if (blocked.contains(node.getUserId()) || node.isHidden() || !visited.add(node.getId())) return false;
                 if (node.getParentId() == null) return true;
                 node = byId.get(node.getParentId());
             }
@@ -164,8 +177,8 @@ public class BookCommentService {
         }).toList();
     }
 
-    private long replyCount(Long bookId, Long commentId) {
-        return visibleComments(bookId).stream()
+    private long replyCount(Long bookId, Long commentId, Long viewer) {
+        return visibleComments(bookId, viewer).stream()
                 .filter(comment -> Objects.equals(comment.getParentId(), commentId)).count();
     }
 

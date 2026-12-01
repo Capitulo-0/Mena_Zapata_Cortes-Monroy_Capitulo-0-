@@ -11,7 +11,11 @@ public class WriterService {
  private final WriterStoryRepository stories;
  private final com.capitulo0.backend.user.repository.UserRepository users;
  private final JsonMapper json = JsonMapper.builder().build();
- public WriterService(WriterStoryRepository stories, com.capitulo0.backend.user.repository.UserRepository users){this.stories=stories;this.users=users;}
+ private final com.capitulo0.backend.block.UserBlockPolicy blocks;
+ public WriterService(WriterStoryRepository stories, com.capitulo0.backend.user.repository.UserRepository users,
+                      com.capitulo0.backend.block.UserBlockPolicy blocks) {
+  this.stories=stories;this.users=users;this.blocks=blocks;
+ }
  private WriterStoryEntity own(Long owner,String id){return stories.findByStoryKeyAndOwnerId(id,owner).orElseThrow(()->ApiException.notFound("Historia"));}
  private WriterDocument document(WriterStoryEntity row){
   var d=json.readValue(row.payload,WriterDocument.class);
@@ -78,7 +82,9 @@ public class WriterService {
   String authorName,String authorUsername,Instant updatedAt,int chapterCount){}
  @Transactional(readOnly=true) public List<PublicationSummary> community(Long reader){
   // Payload is an aggregate TEXT in V10. Filter on the server; never return private documents.
+  var blocked = blocks.counterparts(reader);
   var published=stories.findAllByOrderByUpdatedAtDesc().stream()
+   .filter(row -> !blocked.contains(row.ownerId))
    .filter(row->"published".equals(document(row).status())).toList();
   var authors=new HashMap<Long,com.capitulo0.backend.user.entity.User>();
   users.findAllById(published.stream().map(row->row.ownerId).distinct().toList()).forEach(u->authors.put(u.getId(),u));
@@ -89,8 +95,10 @@ public class WriterService {
   }).toList();
  }
  @Transactional public void delete(Long owner,String id,long revision){var row=own(owner,id);revision(row,revision);stories.delete(row);stories.flush();}
- @Transactional(readOnly=true) public WriterDocument published(String id){
-  var row=stories.findByStoryKey(id).orElseThrow(()->ApiException.notFound("Historia"));var d=document(row);
+ @Transactional(readOnly=true) public WriterDocument published(String id, Long reader){
+  var row=stories.findByStoryKey(id).orElseThrow(()->ApiException.notFound("Historia"));
+  if (blocks.hasBlockBetween(reader, row.ownerId)) throw ApiException.notFound("Historia");
+  var d=document(row);
   if(!"published".equals(d.status()))throw ApiException.notFound("Historia");
   return d.state(d.status(),d.chapters().stream().filter(WriterDocument.Chapter::isPublished).toList(),row.createdAt,row.updatedAt,row.revision);
  }

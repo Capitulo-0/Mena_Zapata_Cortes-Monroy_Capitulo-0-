@@ -16,6 +16,7 @@ import '../../../verification/data/organizer_verification_repository.dart';
 import '../../../profile/data/user_search_repository.dart';
 import '../../../profile/data/public_profile_repository.dart';
 import '../../../notifications/data/notification_repository.dart';
+import '../../../profile/data/user_block_repository.dart';
 import '../../../follow/data/follow_repository.dart';
 import '../../../notifications/presentation/screens/notifications_screen.dart';
 import '../../../auth/domain/domain_user.dart';
@@ -57,6 +58,7 @@ class MainShellScreen extends StatefulWidget {
     this.userSearchRepository,
     this.publicProfileRepository,
     this.notificationRepository,
+    this.userBlockRepository,
     this.followRepository,
     this.accountRepository,
     this.onProfileUpdated,
@@ -72,6 +74,7 @@ class MainShellScreen extends StatefulWidget {
   final UserSearchRepository? userSearchRepository;
   final PublicProfileRepository? publicProfileRepository;
   final NotificationRepository? notificationRepository;
+  final UserBlockRepository? userBlockRepository;
   final OrganizerVerificationRepository? verificationRepository;
   final ReadingClubRepository? readingClubRepository;
   final FollowRepository? followRepository;
@@ -161,13 +164,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
   bool _headerCompact = false;
 
   int _unreadNotificationsCount = 0;
+  int _unreadNotificationsGeneration = 0;
 
   Future<void> _refreshUnreadNotifications() async {
     final repository = widget.notificationRepository;
     if (widget.isGuest || repository == null) return;
+    final generation = ++_unreadNotificationsGeneration;
     try {
       final count = await repository.getUnreadCount();
-      if (!mounted) return;
+      if (!mounted || generation != _unreadNotificationsGeneration) return;
       setState(() => _unreadNotificationsCount = count);
     } catch (_) {
       // El buzón mostrará cualquier error de red al abrirse.
@@ -770,6 +775,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   final Map<String, WriterPublication> _savedCommunityStories = {};
   final Set<String> _savingCommunityStoryIds = {};
   int _savedStoriesGeneration = 0;
+  int _blockVisibilityGeneration = 0;
+  Set<String>? _visibleCommunityFavorites;
 
   CommunityWriterRepository? get _communityRepository =>
       widget.writerRepository is CommunityWriterRepository
@@ -803,10 +810,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _savedCommunityStories.containsKey(story.id)) {
       return _savedCommunityStories.containsKey(story.id);
     }
+    final visibilityGeneration = _blockVisibilityGeneration;
     setState(() => _savingCommunityStoryIds.add(story.id));
     try {
       await repository.savePublication(story.id);
-      if (!mounted) return false;
+      if (!mounted || visibilityGeneration != _blockVisibilityGeneration) return false;
       ++_savedStoriesGeneration;
       setState(() => _savedCommunityStories[story.id] = story);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1232,6 +1240,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _favoriteCommunityStories.remove(story.id);
       } else {
         _favoriteCommunityStories[story.id] = story;
+        _visibleCommunityFavorites?.add(story.id);
       }
     });
   }
@@ -1558,6 +1567,33 @@ class _MainShellScreenState extends State<MainShellScreen> {
   int get _lastAdvancedBookProgress =>
       _bookProgresses[_lastAdvancedBook?.id] ?? 0;
 
+  void _refreshBlockSensitiveContent() {
+    final generation = ++_blockVisibilityGeneration;
+    setState(() {
+      _savedCommunityStories.clear();
+      _unreadNotificationsCount = 0;
+      _visibleCommunityFavorites = _favoriteCommunityStories.isEmpty ? null : <String>{};
+    });
+    if (_visibleCommunityFavorites != null) {
+      unawaited(_refreshCommunityFavorites(generation));
+    }
+    _homeKey.currentState?.reloadCommunityStories();
+    unawaited(_loadSavedCommunityStories());
+    unawaited(_refreshUnreadNotifications());
+  }
+
+  Future<void> _refreshCommunityFavorites(int generation) async {
+    final repository = _communityRepository;
+    if (repository == null) return;
+    try {
+      final publications = await repository.getPublications();
+      if (!mounted || generation != _blockVisibilityGeneration) return;
+      setState(() => _visibleCommunityFavorites = publications.map((story) => story.id).toSet());
+    } catch (_) {
+      // Do not show cached publications after a visibility change until confirmed.
+    }
+  }
+
   List<Widget> _mainScreens() {
     return [
       HomeScreen(
@@ -1687,6 +1723,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
         PublicProfileScreen(
           key: ValueKey('visited-profile-${_visitingUsername!}'),
           username: _visitingUsername!,
+          blocks: widget.userBlockRepository,
+          readCommunityStory: _communityRepository?.readPublication,
+          onBlocksChanged: _refreshBlockSensitiveContent,
           repository: widget.publicProfileRepository!,
           followRepository: widget.followRepository,
         )
@@ -1725,7 +1764,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
           progresses: widget.isGuest ? const <int, int>{} : _bookProgresses,
           reviews: _bookReviews,
           favorites: _favoriteBookIds,
-          favoriteCommunityStories: _favoriteCommunityStories.values.toList(),
+          readCommunityStory: _communityRepository?.readPublication,
+          favoriteCommunityStories: _favoriteCommunityStories.values.where((story) =>
+              _visibleCommunityFavorites?.contains(story.id) ?? true).toList(),
           onToggleCommunityStoryFavorite: _toggleFavoriteCommunityStory,
           onStatusChanged: _changeBookStatus,
           onProgressChanged: _changeBookProgress,
@@ -1740,6 +1781,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Widget build(BuildContext context) {
     if (showSettings) {
       return SettingsScreen(
+        blocks: widget.userBlockRepository,
+        onBlocksChanged: _refreshBlockSensitiveContent,
         accountRepository: widget.accountRepository,
         readingClubRepository: widget.isGuest
             ? null

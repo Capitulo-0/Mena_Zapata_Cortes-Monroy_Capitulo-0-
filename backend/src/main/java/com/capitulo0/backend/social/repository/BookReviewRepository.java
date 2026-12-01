@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BookReviewRepository extends JpaRepository<BookReview, Long> {
+    java.util.List<BookReview> findByBookId(Long bookId);
+
     Optional<BookReview> findByBookIdAndUserId(Long bookId, Long userId);
     List<BookReview> findByBookIdAndVisibilityInAndReviewTextIsNotNullOrderByUpdatedAtDescIdDesc(
             Long bookId, Collection<ReviewVisibility> visibilities);

@@ -15,5 +15,6 @@ public record PublicProfileResponse(
     Long followingCount,
     Long booksCount,
     Boolean verifiedOrganizer,
-    ReadingMoodResponse readingMood
+    ReadingMoodResponse readingMood,
+    boolean blockedByMe
 ) {}

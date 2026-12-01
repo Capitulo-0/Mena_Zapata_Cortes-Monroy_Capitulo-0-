@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface StoryReviewRepository extends JpaRepository<StoryReview, Long> {
+    java.util.List<StoryReview> findByStoryKey(String storyKey);
+
     Optional<StoryReview> findByStoryKeyAndUserId(String storyKey, Long userId);
     List<StoryReview> findByStoryKeyAndVisibilityInAndReviewTextIsNotNullOrderByUpdatedAtDescIdDesc(
             String storyKey, Collection<ReviewVisibility> visibilities);

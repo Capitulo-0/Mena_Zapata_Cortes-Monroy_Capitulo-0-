@@ -1,6 +1,7 @@
 package com.capitulo0.backend.follow.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
+import com.capitulo0.backend.block.UserBlockPolicy;
 import com.capitulo0.backend.common.exception.ApiException;
 import com.capitulo0.backend.follow.entity.UserFollow;
 import com.capitulo0.backend.follow.entity.UserFollow.Status;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Applies the follow/privacy rules using the authenticated Firebase identity. */
 @Service
 public class FollowService {
+    private final UserBlockPolicy blocks;
 
     private final CurrentUserService currentUser;
     private final UserRepository users;
@@ -35,12 +37,14 @@ public class FollowService {
             CurrentUserService currentUser,
             UserRepository users,
             UserFollowRepository follows,
-            UserNotificationRepository notifications
+            UserNotificationRepository notifications,
+            UserBlockPolicy blocks
     ) {
         this.currentUser = currentUser;
         this.users = users;
         this.follows = follows;
         this.notifications = notifications;
+        this.blocks = blocks;
     }
 
     /** Public accounts accept instantly; private accounts receive a pending request. */
@@ -51,6 +55,8 @@ public class FollowService {
         if (actor.getId().equals(target.getId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "No puedes seguirte a ti mismo");
         }
+        blocks.lockPair(actor.getId(), target.getId());
+        blocks.requireInteraction(actor.getId(), target.getId());
         if (follows.findByFollowerIdAndFollowingId(actor.getId(), target.getId()).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "Ya existe una solicitud o seguimiento");
         }
@@ -75,6 +81,8 @@ public class FollowService {
     public UserFollow accept(Long followId) {
         User owner = currentUser.require();
         UserFollow relationship = pendingForOwner(followId, owner.getId());
+        blocks.lockPair(owner.getId(), relationship.getFollowerId());
+        blocks.requireInteraction(owner.getId(), relationship.getFollowerId());
         relationship.accept();
 
         notifications.findFirstByFollowIdAndType(
@@ -127,6 +135,7 @@ public class FollowService {
     public Status status(String username) {
         User actor = currentUser.require();
         User target = findTarget(username);
+        if (blocks.hasBlockBetween(actor.getId(), target.getId())) return null;
         return follows.findByFollowerIdAndFollowingId(actor.getId(), target.getId())
                 .map(UserFollow::getStatus)
                 .orElse(null);
@@ -139,8 +148,7 @@ public class FollowService {
         User profile = findTarget(username);
         requireListAccess(viewer, profile);
 
-        Page<UserFollow> page = follows.findByFollowingIdAndStatusOrderByAcceptedAtDescIdDesc(
-                profile.getId(), Status.ACCEPTED, pageable
+        Page<UserFollow> page = follows.visibleFollowers(profile.getId(), Status.ACCEPTED, viewer.getId(), pageable
         );
         return mapUsers(page, UserFollow::getFollowerId);
     }
@@ -152,8 +160,7 @@ public class FollowService {
         User profile = findTarget(username);
         requireListAccess(viewer, profile);
 
-        Page<UserFollow> page = follows.findByFollowerIdAndStatusOrderByAcceptedAtDescIdDesc(
-                profile.getId(), Status.ACCEPTED, pageable
+        Page<UserFollow> page = follows.visibleFollowing(profile.getId(), Status.ACCEPTED, viewer.getId(), pageable
         );
         return mapUsers(page, UserFollow::getFollowingId);
     }
@@ -165,13 +172,14 @@ public class FollowService {
         User profile = findTarget(username);
         requireListAccess(viewer, profile);
         return new FollowCounts(
-                follows.countByFollowingIdAndStatus(profile.getId(), Status.ACCEPTED),
-                follows.countByFollowerIdAndStatus(profile.getId(), Status.ACCEPTED)
+                follows.countVisibleFollowers(profile.getId(), Status.ACCEPTED, viewer.getId()),
+                follows.countVisibleFollowing(profile.getId(), Status.ACCEPTED, viewer.getId())
         );
     }
 
     /** Private lists are visible only to the owner or an accepted follower. */
     private void requireListAccess(User viewer, User profile) {
+        blocks.requireInteraction(viewer.getId(), profile.getId());
         if (!Boolean.TRUE.equals(profile.getIsPrivate())
                 || viewer.getId().equals(profile.getId())) {
             return;

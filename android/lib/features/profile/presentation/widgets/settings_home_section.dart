@@ -88,12 +88,16 @@ extension _SettingsHomeSection on _SettingsScreenState {
             _settingsItem(
               icon: Icons.block_outlined,
               title: 'Usuarios bloqueados',
-              subtitle:
-                  '${_blockedUsers.length} bloqueado${_blockedUsers.length == 1 ? '' : 's'}',
+              subtitle: _blocksLoading
+                  ? 'Cargando…'
+                  : _blocksError
+                  ? 'No disponible'
+                  : '${_blockedUsers.length} bloqueado${_blockedUsers.length == 1 ? '' : 's'}',
               onTap: () {
                 _updateState(() {
                   _currentView = SettingsView.blocked;
                 });
+                if (!_blocksLoading) _loadBlocks();
               },
             ),
           ],
