@@ -52,7 +52,8 @@ class HomeScreen extends StatefulWidget {
     this.catalogBooks,
     this.catalogRepository,
     this.recommendationRepository,
-
+    this.onRefresh,
+    
     this.userSearchRepository,
     this.communityWriterRepository,
     this.progresses = const {},
@@ -90,7 +91,8 @@ class HomeScreen extends StatefulWidget {
 
   final CatalogRepository? catalogRepository;
   final HomeRecommendationRepository? recommendationRepository;
-
+  final Future<void> Function()? onRefresh;
+  
   final UserSearchRepository? userSearchRepository;
   final CommunityWriterRepository? communityWriterRepository;
   final List<Map<String, dynamic>>? catalogBooks;
@@ -135,7 +137,7 @@ class HomeScreen extends StatefulWidget {
   onContinueReadingProgressChanged;
 
   @override
-  State<HomeScreen> createState() => HomeScreenState();
+State<HomeScreen> createState() => HomeScreenState();
 }
 
 class HomeScreenState extends State<HomeScreen> {
@@ -149,6 +151,35 @@ class HomeScreenState extends State<HomeScreen> {
   BuildContext? _geminiDialogContext;
   int carouselOffset = 0;
   HomeRecommendations? _visibleRecommendations;
+
+  Future<void> _refreshHome() async {
+    final tasks = <Future<void>>[
+      _recommendations.load(),
+      reloadCommunityStories(),
+    ];
+
+    final externalRefresh = widget.onRefresh;
+
+    if (externalRefresh != null) {
+      tasks.add(externalRefresh());
+    }
+
+    await Future.wait(tasks);
+
+    if (!mounted) return;
+
+    final error = _recommendations.error ?? _communityError;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error),
+          ),
+        );
+    }
+  }
 
   @override
   void initState() {
@@ -328,9 +359,12 @@ class HomeScreenState extends State<HomeScreen> {
       color: _background,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 130),
-          children: [
+        child: RefreshIndicator(
+          onRefresh: _refreshHome,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 130),
+            children: [
             if (!searchSubmitted) _buildWelcome(),
             if (_openingBook) const LinearProgressIndicator(),
             HomeSearchSection(
@@ -372,9 +406,9 @@ class HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
-  }
-
+    ),
+  );
+}
   Widget _buildWelcome() {
     return HomeWelcomeSection(
       isGuest: widget.isGuest,

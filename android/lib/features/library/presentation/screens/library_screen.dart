@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../../../writer/models/writer_publication.dart';
 import '../../../writer/services/writer_repository.dart';
 import '../../../writer/presentation/screens/published_story_screen.dart';
@@ -119,8 +120,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
   ApiClient? _reviewApi;
   bool _openingReview = false;
 
-  Future<SocialReview?> _loadOwnReview(LibraryBook book, ApiClient api, String uid) async {
-    final target = await SocialBookResolver(api, expectedUid: uid).fromLibrary(book);
+  Future<SocialReview?> _loadOwnReview(
+    LibraryBook book,
+    ApiClient api,
+    String uid,
+  ) async {
+    final target = await SocialBookResolver(
+      api,
+      expectedUid: uid,
+    ).fromLibrary(book);
     return SocialApiRepository(api, expectedUid: uid).ownReview(target);
   }
 
@@ -131,8 +139,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void didUpdateWidget(covariant LibraryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.socialApi != widget.socialApi || oldWidget.isGuest != widget.isGuest ||
-        oldWidget.books != widget.books || oldWidget.statuses != widget.statuses) {
+    if (oldWidget.socialApi != widget.socialApi ||
+        oldWidget.isGuest != widget.isGuest ||
+        oldWidget.books != widget.books ||
+        oldWidget.statuses != widget.statuses) {
       _cardReviews.clear();
     }
   }
@@ -153,17 +163,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     setState(() => _openingSavedStory = publication.id);
     try {
-      final story = await widget.communityWriterRepository!
-          .readPublication(publication.id);
+      final story = await widget.communityWriterRepository!.readPublication(
+        publication.id,
+      );
       if (!mounted) {
         return;
       }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PublishedStoryScreen(
-          socialApi: widget.socialApi,
-          isGuest: widget.isGuest,
-          onGuestRestrictedAction: widget.onGuestRestrictedAction,
+            socialApi: widget.socialApi,
+            isGuest: widget.isGuest,
+            onGuestRestrictedAction: widget.onGuestRestrictedAction,
             story: story,
             currentUsername: widget.currentUsername,
             authorUsername: publication.author,
@@ -291,100 +302,126 @@ class _LibraryScreenState extends State<LibraryScreen> {
       color: AppColors.backgroundOf(context),
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          // Reserve space for floating navigation, transient feedback and the
-          // system inset so the last card's actions remain reachable.
-          padding: EdgeInsets.fromLTRB(
-            16,
-            14,
-            16,
-            208 + MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          children: [
-            _buildHeader(onImport),
-            if (widget.syncController?.busy == true)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 4),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-            if (widget.syncController?.error != null) ...[
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 96),
-                child: SingleChildScrollView(
-                  child: Text(
-                    widget.syncController!.error!,
-                    key: const ValueKey('library-sync-error'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondaryOf(context),
+        child: RefreshIndicator(
+          onRefresh: () async {
+            final controller = widget.syncController;
+
+            if (controller == null) {
+              return;
+            }
+
+            final ok = await controller.load();
+
+            if (!mounted || ok) {
+              return;
+            }
+
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    controller.error ?? 'No pudimos actualizar tu biblioteca.',
+                  ),
+                ),
+              );
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Reserve space for floating navigation, transient feedback and the
+            // system inset so the last card's actions remain reachable.
+            padding: EdgeInsets.fromLTRB(
+              16,
+              14,
+              16,
+              208 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
+            children: [
+              _buildHeader(onImport),
+              if (widget.syncController?.busy == true)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+              if (widget.syncController?.error != null) ...[
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 96),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      widget.syncController!.error!,
+                      key: const ValueKey('library-sync-error'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: widget.syncController!.busy
-                      ? null
-                      : widget.syncController!.retry,
-                  child: const Text('Reintentar'),
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            _buildViewSelector(),
-            const SizedBox(height: 12),
-            if (_view == 'libros') ...[
-              importFeedback,
-              _buildSearch(),
-              const SizedBox(height: 10),
-              _buildCounters(),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: _showFinishSuccess
-                    ? Padding(
-                        key: const ValueKey('finish-success'),
-                        padding: const EdgeInsets.only(top: 10),
-                        child: _buildFinishSuccessMessage(),
-                      )
-                    : const SizedBox.shrink(
-                        key: ValueKey('finish-success-empty'),
-                      ),
-              ),
-              const SizedBox(height: 12),
-              if (!widget.dataAvailable)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Los libros sincronizados no están disponibles. Puedes leer tus EPUB locales.',
-                  ),
-                ),
-              if (widget.dataAvailable &&
-                  _filteredBooks.isEmpty &&
-                  _filteredEpubs.isEmpty &&
-                  _filteredSavedStories.isEmpty)
-                _buildEmptyState()
-              else ...[
-                ..._filteredBooks.map(_buildBookCard),
-                ..._filteredSavedStories.map(
-                  (story) => LibrarySavedCommunityStoryCard(
-                    key: ValueKey('library-saved-story-${story.id}'),
-                    story: story,
-                    loading: _openingSavedStory == story.id,
-                    onRead: () => _openSavedStory(story),
-                    onAuthorTap: widget.onOpenCommunityAuthor == null
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: widget.syncController!.busy
                         ? null
-                        : () => widget.onOpenCommunityAuthor!(story),
+                        : widget.syncController!.retry,
+                    child: const Text('Reintentar'),
                   ),
                 ),
-                ..._filteredEpubs.map(buildEpubCard),
               ],
-            ] else
-              _buildListsView(),
-          ],
+              const SizedBox(height: 8),
+              _buildViewSelector(),
+              const SizedBox(height: 12),
+              if (_view == 'libros') ...[
+                importFeedback,
+                _buildSearch(),
+                const SizedBox(height: 10),
+                _buildCounters(),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: _showFinishSuccess
+                      ? Padding(
+                          key: const ValueKey('finish-success'),
+                          padding: const EdgeInsets.only(top: 10),
+                          child: _buildFinishSuccessMessage(),
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey('finish-success-empty'),
+                        ),
+                ),
+                const SizedBox(height: 12),
+                if (!widget.dataAvailable)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Los libros sincronizados no están disponibles. Puedes leer tus EPUB locales.',
+                    ),
+                  ),
+                if (widget.dataAvailable &&
+                    _filteredBooks.isEmpty &&
+                    _filteredEpubs.isEmpty &&
+                    _filteredSavedStories.isEmpty)
+                  _buildEmptyState()
+                else ...[
+                  ..._filteredBooks.map(_buildBookCard),
+                  ..._filteredSavedStories.map(
+                    (story) => LibrarySavedCommunityStoryCard(
+                      key: ValueKey('library-saved-story-${story.id}'),
+                      story: story,
+                      loading: _openingSavedStory == story.id,
+                      onRead: () => _openSavedStory(story),
+                      onAuthorTap: widget.onOpenCommunityAuthor == null
+                          ? null
+                          : () => widget.onOpenCommunityAuthor!(story),
+                    ),
+                  ),
+                  ..._filteredEpubs.map(buildEpubCard),
+                ],
+              ] else
+                _buildListsView(),
+            ],
+          ),
         ),
       ),
     );
@@ -446,7 +483,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Widget _buildEmptyState() {
     return LibraryEmptyState(
-      libraryEmpty: _booksInLibrary.isEmpty &&
+      libraryEmpty:
+          _booksInLibrary.isEmpty &&
           _epubBooks.isEmpty &&
           widget.savedCommunityStories.isEmpty,
     );
@@ -466,15 +504,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
       key: ValueKey('review-$uid-${book.id}'),
       future: api == null || uid == null || status != BookStatus.leido
           ? null
-          : _cardReviews.putIfAbsent(book.id, () => _loadOwnReview(book, api, uid)),
+          : _cardReviews.putIfAbsent(
+              book.id,
+              () => _loadOwnReview(book, api, uid),
+            ),
       builder: (context, snapshot) {
-        final own = uid != null && api?.auth.currentUser?.uid == uid &&
-                snapshot.connectionState == ConnectionState.done && !snapshot.hasError
-            ? snapshot.data : null;
-        final review = own == null ? null : BookReview(
-          rating: own.rating, text: own.reviewText ?? '',
-          isPublic: own.visibility == ReviewVisibility.public,
-        );
+        final own =
+            uid != null &&
+                api?.auth.currentUser?.uid == uid &&
+                snapshot.connectionState == ConnectionState.done &&
+                !snapshot.hasError
+            ? snapshot.data
+            : null;
+        final review = own == null
+            ? null
+            : BookReview(
+                rating: own.rating,
+                text: own.reviewText ?? '',
+                isPublic: own.visibility == ReviewVisibility.public,
+              );
         return LibraryBookCard(
           book: book,
           status: status,
@@ -482,7 +530,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
           review: review,
           reviewOnlyMe: own?.visibility == ReviewVisibility.private,
           onOpen: () => _openBookDetail(book),
-          onRemove: widget.onRemoveBook == null ? null : () => _removeBook(book),
+          onRemove: widget.onRemoveBook == null
+              ? null
+              : () => _removeBook(book),
           onStartReading: () async {
             await widget.onReadBook?.call(context, book.id);
             if (mounted) setState(() {});
@@ -494,7 +544,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
           },
           onFinish: () async {
             await widget.onStatusChanged(book.id, BookStatus.leido);
-            if (!mounted || widget.statuses[book.id] != BookStatus.leido) return;
+            if (!mounted || widget.statuses[book.id] != BookStatus.leido) {
+              return;
+            }
 
             setState(() {
               _showFinishSuccess = true;
@@ -1040,36 +1092,59 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     _openingReview = true;
     try {
-      final target = await SocialBookResolver(api, expectedUid: uid).fromLibrary(book);
+      final target = await SocialBookResolver(
+        api,
+        expectedUid: uid,
+      ).fromLibrary(book);
       final repository = SocialApiRepository(api, expectedUid: uid);
       final own = await repository.ownReview(target);
-      if (!mounted || widget.socialApi != api || api.auth.currentUser?.uid != uid) return;
+      if (!mounted ||
+          widget.socialApi != api ||
+          api.auth.currentUser?.uid != uid) {
+        return;
+      }
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => LibraryReviewDialog(
-          initial: own == null ? null : BookReview(
-            rating: own.rating, text: own.reviewText ?? '',
-            isPublic: own.visibility == ReviewVisibility.public,
-          ),
+          initial: own == null
+              ? null
+              : BookReview(
+                  rating: own.rating,
+                  text: own.reviewText ?? '',
+                  isPublic: own.visibility == ReviewVisibility.public,
+                ),
           bookTitle: book.title,
           onSave: (_) {},
           onlyMe: own?.visibility == ReviewVisibility.private,
           onSaveReal: (review) async {
-            if (api.auth.currentUser?.uid != uid) throw ApiFailure.forStatus(401);
-            await repository.saveReview(target, rating: review.rating,
+            if (api.auth.currentUser?.uid != uid) {
+              throw ApiFailure.forStatus(401);
+            }
+            await repository.saveReview(
+              target,
+              rating: review.rating,
               reviewText: review.text,
-              visibility: review.isPublic ? ReviewVisibility.public
+              visibility: review.isPublic
+                  ? ReviewVisibility.public
                   : own?.visibility == ReviewVisibility.private
-                      ? ReviewVisibility.private : ReviewVisibility.anonymous);
+                  ? ReviewVisibility.private
+                  : ReviewVisibility.anonymous,
+            );
           },
         ),
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(error is ApiFailure ? error.message : 'No pudimos cargar tu reseña.'),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ApiFailure
+                  ? error.message
+                  : 'No pudimos cargar tu reseña.',
+            ),
+          ),
+        );
       }
     } finally {
       _openingReview = false;

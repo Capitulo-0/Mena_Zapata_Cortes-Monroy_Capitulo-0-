@@ -180,6 +180,42 @@ class _MainShellScreenState extends State<MainShellScreen> {
     }
   }
 
+  Future<void> _refreshHomeData() async {
+    final tasks = <Future<dynamic>>[
+      _loadHomeClubs(),
+      _loadMyClubs(),
+      _loadPersistedFavoriteBooks(),
+      _loadWriterStories(),
+      _refreshUnreadNotifications(),
+    ];
+
+    final library = _remoteLibrary;
+
+    if (library != null) {
+      tasks.add(library.load());
+    }
+
+    await Future.wait<dynamic>(tasks);
+  }
+
+  Future<void> _refreshProfileData() async {
+    final tasks = <Future<dynamic>>[
+      _loadMyClubs(),
+      _loadPersistedFavoriteBooks(),
+      _loadWriterStories(),
+      _loadSavedCommunityStories(),
+      _loadOrganizerVerification(),
+    ];
+
+    final library = _remoteLibrary;
+
+    if (library != null) {
+      tasks.add(library.load());
+    }
+
+    await Future.wait<dynamic>(tasks);
+  }
+
   Future<void> _openNotifications() async {
     final repository = widget.notificationRepository;
     if (widget.isGuest) {
@@ -762,7 +798,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   CommunityWriterRepository? get _communityRepository =>
       widget.writerRepository is CommunityWriterRepository
-          ? widget.writerRepository! as CommunityWriterRepository : null;
+      ? widget.writerRepository! as CommunityWriterRepository
+      : null;
 
   Future<void> _loadSavedCommunityStories() async {
     final repository = _communityRepository;
@@ -800,12 +837,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
       ++_savedStoriesGeneration;
       setState(() => _savedCommunityStories[story.id] = story);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Historia añadida a tu biblioteca.')));
+        const SnackBar(content: Text('Historia añadida a tu biblioteca.')),
+      );
       return true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No pudimos guardar la historia. Reintenta.')),
+          const SnackBar(
+            content: Text('No pudimos guardar la historia. Reintenta.'),
+          ),
         );
       }
       return false;
@@ -1579,6 +1619,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   List<Widget> _mainScreens() {
     return [
       HomeScreen(
+        onRefresh: _refreshHomeData,
         readingClubRepository: widget.readingClubRepository,
         catalogRepository: widget.catalogRepository,
         userSearchRepository: widget.userSearchRepository,
@@ -1712,6 +1753,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         )
       else
         ProfileScreen(
+          onRefresh: _refreshProfileData,
           socialActive: selectedIndex == 4,
           socialApi: widget.catalogRepository is ApiCatalogRepository
               ? (widget.catalogRepository as ApiCatalogRepository).api
