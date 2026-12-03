@@ -75,6 +75,7 @@ class HomeScreen extends StatefulWidget {
     required this.onReviewSaved,
     required this.favoriteBookIds,
     required this.onToggleFavoriteBook,
+    this.onSetFavoriteBook,
     required this.favoriteCommunityStoryIds,
     required this.onToggleCommunityStoryFavorite,
     this.savedCommunityStoryIds = const <String>{},
@@ -119,6 +120,8 @@ class HomeScreen extends StatefulWidget {
 
   final Set<int> favoriteBookIds;
   final ValueChanged<int> onToggleFavoriteBook;
+  final Future<bool> Function(Map<String, dynamic> book, bool favorite)?
+  onSetFavoriteBook;
 
   final Set<String> favoriteCommunityStoryIds;
   final ValueChanged<WriterStory> onToggleCommunityStoryFavorite;
@@ -639,6 +642,12 @@ class HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
     }
 
+    final volumeId = book['googleVolumeId'];
+    final matchingCatalogBooks = (widget.catalogBooks ?? const <Map<String, dynamic>>[])
+        .where((item) => volumeId is String && item['googleVolumeId'] == volumeId);
+    final favoriteId = matchingCatalogBooks.isNotEmpty
+        ? matchingCatalogBooks.first['id']
+        : book['id'];
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => HomeBookDetailScreen(
@@ -676,7 +685,10 @@ class HomeScreenState extends State<HomeScreen> {
           currentUsername: widget.currentUsername,
           initialReview: widget.reviews[book['id']],
           onReviewSaved: widget.onReviewSaved,
-          initiallyFavorite: widget.favoriteBookIds.contains(book['id']),
+          initiallyFavorite: widget.favoriteBookIds.contains(favoriteId),
+          onSetFavorite: widget.onSetFavoriteBook == null
+              ? null
+              : (favorite) => widget.onSetFavoriteBook!(book, favorite),
           onToggleFavorite: () {
             if (book['id'] is int) {
               widget.onToggleFavoriteBook(book['id'] as int);

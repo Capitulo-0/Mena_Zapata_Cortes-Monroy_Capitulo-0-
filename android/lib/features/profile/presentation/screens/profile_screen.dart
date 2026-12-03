@@ -443,10 +443,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
 
     if (_selectedTab == 'resenas') {
+      final previousReviews = _realReviews;
+      final previousUid = _reviewsUid;
+      final api = widget.socialApi;
       setState(() {
         _reloadOwnReviews();
       });
+      final refresh = _realReviews;
+      final refreshUid = _reviewsUid;
+      if (refresh != null) {
+        try {
+          await refresh;
+        } catch (_) {
+          if (mounted &&
+              identical(_realReviews, refresh) &&
+              widget.socialApi == api &&
+              api?.auth.currentUser?.uid == refreshUid) {
+            if (previousReviews != null && previousUid == refreshUid) {
+              setState(() => _realReviews = previousReviews);
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('No se pudieron cargar las reseñas.')),
+            );
+          }
+        }
+      }
     }
+
+    if (!mounted) return;
 
     if (_socialCountsError != null) {
       ScaffoldMessenger.of(context)

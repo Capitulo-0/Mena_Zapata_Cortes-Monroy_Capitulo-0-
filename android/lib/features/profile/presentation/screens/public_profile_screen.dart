@@ -84,22 +84,101 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     if (!profile.blockedByMe) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text('¿Bloquear a @${profile.username}?'),
-          content: const Text(
-            'Se restringirán el perfil y las interacciones entre ambas cuentas.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
+        builder: (dialogContext) {
+          final gold = AppColors.goldOf(dialogContext);
+          final primary = AppColors.textPrimaryOf(dialogContext);
+          final secondary = AppColors.textSecondaryOf(dialogContext);
+          final accent = AppColors.accentOf(dialogContext);
+          return Dialog(
+            backgroundColor: AppColors.surfaceOf(dialogContext),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: BorderSide(color: gold.withValues(alpha: .48)),
             ),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Bloquear'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 390),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: .12),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: accent.withValues(alpha: .35)),
+                      ),
+                      child: Icon(Icons.block_outlined, color: accent, size: 28),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      '¿Bloquear a @${profile.username}?',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cinzel(
+                        color: primary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(width: 32, height: 1, color: gold),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Se restringirán el perfil y las interacciones entre ambas cuentas.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        color: secondary,
+                        fontSize: 11,
+                        height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(dialogContext, false),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: primary,
+                              side: BorderSide(color: gold.withValues(alpha: .65)),
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 11),
+                            ),
+                            child: const Text('Cancelar'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: const Color(0xFFF7EFE2),
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 11),
+                            ),
+                            child: const Text('Bloquear'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
+          );
+        },
       );
       if (confirmed != true) return;
     }
@@ -138,21 +217,112 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     }
   }
 
-  Widget _blockAction(PublicProfile profile) => TextButton.icon(
-    onPressed: _changingBlock ? null : () => _changeBlock(profile),
-    icon: Icon(
-      profile.blockedByMe ? Icons.lock_open_rounded : Icons.block_outlined,
-    ),
-    label: Text(profile.blockedByMe ? 'Desbloquear' : 'Bloquear'),
-  );
-
-  Widget _profileActions(BuildContext context, PublicProfile profile) =>
-      widget.blocks == null
-      ? _buildFollowButton(context)
-      : Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [_buildFollowButton(context), _blockAction(profile)],
+  Future<void> _showProfileOptions(PublicProfile profile) async {
+    if (_changingBlock || widget.blocks == null) return;
+    final generation = _blockGeneration;
+    final selected = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: .45),
+      builder: (sheetContext) {
+        final gold = AppColors.goldOf(sheetContext);
+        final primary = AppColors.textPrimaryOf(sheetContext);
+        final actionColor = profile.blockedByMe
+            ? primary
+            : (AppColors.isDark(sheetContext)
+                ? const Color(0xFFE9A5A8)
+                : AppColors.accentOf(sheetContext));
+        return Container(
+          padding: const EdgeInsets.fromLTRB(18, 9, 18, 18),
+          decoration: BoxDecoration(
+            color: AppColors.backgroundOf(sheetContext),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            border: Border(top: BorderSide(color: gold.withValues(alpha: .4))),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: gold.withValues(alpha: .65),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'OPCIONES DEL PERFIL',
+                        style: GoogleFonts.cinzel(
+                          color: primary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text('✦', style: TextStyle(color: gold, fontSize: 17)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Material(
+                  color: actionColor.withValues(alpha: .07),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: actionColor.withValues(alpha: .28)),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.pop(sheetContext, true),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: actionColor.withValues(alpha: .12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              profile.blockedByMe
+                                  ? Icons.lock_open_rounded
+                                  : Icons.block_outlined,
+                              color: actionColor,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Text(
+                              profile.blockedByMe ? 'Desbloquear' : 'Bloquear',
+                              style: GoogleFonts.inter(
+                                color: actionColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, color: actionColor),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
+      },
+    );
+    if (selected != true || !mounted || generation != _blockGeneration) return;
+    await _changeBlock(profile);
+  }
 
   void _retry() {
     setState(_loadProfile);
@@ -327,7 +497,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, {required bool isPrivate}) {
+  Widget _buildHeader(
+    BuildContext context, {
+    required bool isPrivate,
+    required PublicProfile profile,
+  }) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final heading = dark ? AppColors.darkTextPrimary : AppColors.deep;
     final lockColor = dark ? Colors.grey.shade500 : Colors.grey.shade600;
@@ -357,7 +531,26 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ],
           ),
         ),
-        const SizedBox(width: 38, height: 36),
+        if (widget.blocks == null)
+          const SizedBox(width: 38, height: 36)
+        else
+          IconButton(
+            key: const ValueKey('public-profile-options'),
+            tooltip: 'Opciones del perfil',
+            onPressed: _changingBlock ? null : () => _showProfileOptions(profile),
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.surfaceOf(context),
+              foregroundColor: AppColors.textPrimaryOf(context),
+              side: BorderSide(color: AppColors.gold.withValues(alpha: .55)),
+              minimumSize: const Size(38, 38),
+              maximumSize: const Size(38, 38),
+              padding: const EdgeInsets.all(8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: const Icon(Icons.more_vert_rounded, size: 18),
+          ),
       ],
     );
   }
@@ -499,19 +692,69 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
                 children: [
-                  _buildHeader(context, isPrivate: false),
-                  ListTile(
-                    leading: CircleAvatar(
-                      foregroundImage: profile.avatarUrl == null
-                          ? null
-                          : NetworkImage(profile.avatarUrl!),
-                      child: const Icon(Icons.person_outline),
-                    ),
-                    title: Text(name),
-                    subtitle: Text('@${profile.username}'),
+                  _buildHeader(context, isPrivate: false, profile: profile),
+                  const SizedBox(height: 12),
+                  ProfileMainCard(
+                    name: name,
+                    username: '@${profile.username}',
+                    biography: '',
+                    avatarUrl: profile.avatarUrl,
+                    createdAt: null,
+                    showStats: false,
+                    identityOnly: true,
                   ),
-                  const Center(child: Text('Usuario bloqueado')),
-                  if (widget.blocks != null) _blockAction(profile),
+                  if (widget.blocks != null) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _changingBlock ? null : () => _changeBlock(profile),
+                        icon: _changingBlock
+                            ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.lock_open_rounded, size: 18),
+                        label: Text('Desbloquear', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.accentOf(context),
+                          foregroundColor: AppColors.backgroundOf(context),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceOf(context),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: gold.withValues(alpha: 0.4)),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: gold.withValues(alpha: 0.10),
+                            border: Border.all(color: gold.withValues(alpha: 0.35)),
+                          ),
+                          child: Icon(Icons.block_outlined, color: gold, size: 23),
+                        ),
+                        const SizedBox(height: 12),
+                        Text('Bloqueaste a @${profile.username}',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.merriweather(color: primary, fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 8),
+                        Text('El perfil y las interacciones entre ambas cuentas están restringidos. Puedes desbloquear a este usuario aquí o desde Configuración.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.inter(color: AppColors.textSecondaryOf(context), fontSize: 11, height: 1.5)),
+                      ],
+                    ),
+                  ),
                 ],
               );
             }
@@ -576,8 +819,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       visitorHeader: _buildHeader(
                         context,
                         isPrivate: profile.isPrivate,
+                        profile: profile,
                       ),
-                      visitorAction: _profileActions(context, profile),
+                      visitorAction: _buildFollowButton(context),
                       visitorFollowersCount: profile.followersCount,
                       visitorFollowingCount: profile.followingCount,
                       followRepository: widget.followRepository,
@@ -624,8 +868,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 visitorHeader: _buildHeader(
                   context,
                   isPrivate: profile.isPrivate,
+                  profile: profile,
                 ),
-                visitorAction: _profileActions(context, profile),
+                visitorAction: _buildFollowButton(context),
                 visitorFollowersCount: profile.followersCount,
                 visitorFollowingCount: profile.followingCount,
                 followRepository: widget.followRepository,
@@ -660,7 +905,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
               children: [
-                _buildHeader(context, isPrivate: profile.isPrivate),
+                _buildHeader(context, isPrivate: profile.isPrivate, profile: profile),
                 const SizedBox(height: 12),
                 ProfileMainCard(
                   name: name,
@@ -684,7 +929,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   const SizedBox(height: 12),
                   _buildFollowButton(context),
                 ],
-                if (widget.blocks != null) _blockAction(profile),
                 const SizedBox(height: 12),
                 if (!canViewContent)
                   _buildPrivateNotice(context, profile.username)

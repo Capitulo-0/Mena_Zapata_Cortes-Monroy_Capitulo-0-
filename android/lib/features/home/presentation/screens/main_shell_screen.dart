@@ -801,20 +801,22 @@ class _MainShellScreenState extends State<MainShellScreen> {
       ? widget.writerRepository! as CommunityWriterRepository
       : null;
 
-  Future<void> _loadSavedCommunityStories() async {
+  Future<bool> _loadSavedCommunityStories() async {
     final repository = _communityRepository;
     final request = ++_savedStoriesGeneration;
-    if (widget.isGuest || repository == null) return;
+    if (widget.isGuest || repository == null) return true;
     try {
       final stories = await repository.getSavedPublications();
-      if (!mounted || request != _savedStoriesGeneration) return;
+      if (!mounted || request != _savedStoriesGeneration) return true;
       setState(() {
         _savedCommunityStories
           ..clear()
           ..addEntries(stories.map((s) => MapEntry(s.id, s)));
       });
+      return true;
     } catch (_) {
       // Keep existing stories if refreshing fails; never invent remote saves.
+      return !mounted || request != _savedStoriesGeneration;
     }
   }
 
@@ -1214,6 +1216,85 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   void _saveBookReview(int bookId, BookReview review) {
     // Legacy callback retained for constructor compatibility.
+  }
+
+  Future<bool> _setHomeFavorite(
+    Map<String, dynamic> data,
+    bool favorite,
+  ) async {
+    if (widget.isGuest) {
+      _showGuestAccessDialog();
+      return false;
+    }
+    final repository = widget.publicProfileRepository;
+    final catalog = widget.catalogRepository;
+    final library = _remoteLibrary;
+    final accountId = widget.profileUser?.id;
+    final api = catalog is ApiCatalogRepository ? catalog.api : null;
+    final uid = api?.auth.currentUser?.uid;
+    bool sameAccount() => mounted &&
+        !widget.isGuest &&
+        widget.profileUser?.id == accountId &&
+        identical(widget.publicProfileRepository, repository) &&
+        identical(widget.catalogRepository, catalog) &&
+        identical(_remoteLibrary, library) &&
+        (api == null || (uid != null && api.auth.currentUser?.uid == uid));
+
+    try {
+      if (repository is! ProfileActivitySource || !sameAccount()) {
+        throw const ApiFailure(400, 'No están disponibles los favoritos.');
+      }
+      final ProfileActivitySource source = repository as ProfileActivitySource;
+      final volumeId = data['googleVolumeId'];
+      final matches = _libraryBooks.where((book) => book.isBackendBook &&
+          (volumeId is String && volumeId.isNotEmpty
+              ? book.googleVolumeId == volumeId
+              : data['isBackendBook'] == true && book.id == data['id']));
+      LibraryBook? resolved = matches.isEmpty ? null : matches.first;
+      if (resolved == null && volumeId is String && volumeId.isNotEmpty &&
+          catalog != null) {
+        final imported = api == null
+            ? await catalog.importBook(volumeId)
+            : await api.request('POST', '/api/books/import/google-books',
+                body: {'volumeId': volumeId}, expectedUid: uid);
+        resolved = LibraryEntry.parseBook(imported);
+        if (resolved.googleVolumeId != volumeId) {
+          throw const ApiFailure(502, 'El catálogo devolvió un libro no válido.');
+        }
+      }
+      if (!sameAccount()) return false;
+      final id = resolved?.id ??
+          (data['isBackendBook'] == true ? data['id'] : null);
+      if (id is! int || id <= 0) {
+        throw const ApiFailure(400, 'Este libro no tiene un identificador válido.');
+      }
+      // Persist only the favorite, never a personal library entry.
+      await source.setMyFavoriteBook(id, favorite: favorite);
+      if (!sameAccount()) return false;
+      if (resolved != null && library != null) {
+        library.rememberCatalogBook(resolved);
+      }
+      ++_favoriteBooksGeneration;
+      setState(() {
+        if (resolved != null && library == null &&
+            !_libraryBooks.any((book) => book.id == id)) {
+          _libraryBooks.add(resolved);
+        }
+        if (favorite) {
+          _favoriteBookIds.add(id);
+        } else {
+          _favoriteBookIds.remove(id);
+        }
+      });
+      return true;
+    } catch (_) {
+      if (mounted && sameAccount()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No pudimos actualizar tus favoritos.')),
+        );
+      }
+      return false;
+    }
   }
 
   Future<void> _toggleFavoriteBook(int bookId) async {
@@ -1650,6 +1731,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           _saveBookReview(bookId, review);
         },
         favoriteBookIds: _favoriteBookIds,
+        onSetFavoriteBook: _setHomeFavorite,
         onToggleFavoriteBook: (bookId) {
           if (widget.isGuest) {
             _showGuestAccessDialog();
@@ -1700,6 +1782,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         savedCommunityStories: _savedCommunityStories.values.toList(),
         communityWriterRepository: _communityRepository,
         onRemoveCommunityStory: _removeSavedCommunityStory,
+        onRefreshCommunityStories: _loadSavedCommunityStories,
         onOpenCommunityAuthor: (story) {
           final username = story.authorUsername;
           if (username != null && username.isNotEmpty) {

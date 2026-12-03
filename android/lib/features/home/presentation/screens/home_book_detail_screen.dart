@@ -28,6 +28,7 @@ class HomeBookDetailScreen extends StatefulWidget {
     required this.onReviewSaved,
     required this.initiallyFavorite,
     required this.onToggleFavorite,
+    this.onSetFavorite,
     required this.onOpenOwnProfile,
     required this.onAddToLibrary,
     required this.isGuest,
@@ -47,6 +48,7 @@ class HomeBookDetailScreen extends StatefulWidget {
   final void Function(int bookId, BookReview review) onReviewSaved;
   final bool initiallyFavorite;
   final VoidCallback onToggleFavorite;
+  final Future<bool> Function(bool favorite)? onSetFavorite;
   final VoidCallback onOpenOwnProfile;
   final FutureOr<void> Function() onAddToLibrary;
   final bool isGuest;
@@ -94,6 +96,7 @@ class _HomeBookDetailScreenState extends State<HomeBookDetailScreen> {
 
   bool _compactHeader = false;
   bool _favorite = false;
+  bool _savingFavorite = false;
 
   BookReviewsController? _reviews;
   bool _hasReview = false;
@@ -748,14 +751,25 @@ class _HomeBookDetailScreenState extends State<HomeBookDetailScreen> {
 
   Widget _favoriteButton() {
     return InkWell(
-      onTap: () {
-        if (_guardGuestAction()) return;
-
-        widget.onToggleFavorite();
-
-        setState(() {
-          _favorite = !_favorite;
-        });
+      onTap: () async {
+        final save = widget.onSetFavorite;
+        if (_guardGuestAction(requireSaved: save == null) || _savingFavorite) {
+          return;
+        }
+        if (save == null) {
+          widget.onToggleFavorite();
+          setState(() => _favorite = !_favorite);
+          return;
+        }
+        final desired = !_favorite;
+        _savingFavorite = true;
+        try {
+          if (await save(desired) && mounted) {
+            setState(() => _favorite = desired);
+          }
+        } finally {
+          _savingFavorite = false;
+        }
       },
       borderRadius: BorderRadius.circular(99),
       child: Container(
