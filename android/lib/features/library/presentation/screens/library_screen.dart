@@ -69,6 +69,7 @@ class LibraryScreen extends StatefulWidget {
     this.savedCommunityStories = const [],
     this.communityWriterRepository,
     this.onRemoveCommunityStory,
+    this.onRefreshCommunityStories,
     this.onOpenCommunityAuthor,
   });
 
@@ -99,6 +100,7 @@ class LibraryScreen extends StatefulWidget {
   final List<WriterPublication> savedCommunityStories;
   final CommunityWriterRepository? communityWriterRepository;
   final Future<void> Function(String id)? onRemoveCommunityStory;
+  final Future<bool> Function()? onRefreshCommunityStories;
   final ValueChanged<WriterPublication>? onOpenCommunityAuthor;
   final VoidCallback? onGuestRestrictedAction;
 
@@ -305,26 +307,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
         child: RefreshIndicator(
           onRefresh: () async {
             final controller = widget.syncController;
+            final refreshStories = widget.isGuest
+                ? null
+                : widget.onRefreshCommunityStories;
 
-            if (controller == null) {
+            final results = await Future.wait<bool>([
+              if (controller != null) controller.load() else Future.value(true),
+              if (refreshStories != null) refreshStories() else Future.value(true),
+            ]);
+            final booksOk = results[0];
+            final storiesOk = results[1];
+
+            if (!mounted || (booksOk && storiesOk)) {
               return;
             }
 
-            final ok = await controller.load();
-
-            if (!mounted || ok) {
-              return;
-            }
-
+            final message = [
+              if (!booksOk)
+                controller?.error ?? 'No pudimos actualizar tu biblioteca.',
+              if (!storiesOk) 'No pudimos actualizar tus historias guardadas.',
+            ].join(' ');
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    controller.error ?? 'No pudimos actualizar tu biblioteca.',
-                  ),
-                ),
-              );
+              ..showSnackBar(SnackBar(content: Text(message)));
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),

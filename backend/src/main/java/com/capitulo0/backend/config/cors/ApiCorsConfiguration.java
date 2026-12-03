@@ -31,6 +31,8 @@ public class ApiCorsConfiguration {
         readingMoodMethods.add("PUT");
         readingMoodConfiguration.setAllowedMethods(readingMoodMethods);
         source.registerCorsConfiguration("/api/me/reading-mood", readingMoodConfiguration);
+        source.registerCorsConfiguration("/api/books/*/reviews/mine", readingMoodConfiguration);
+        source.registerCorsConfiguration("/api/writer/stories/*/reviews/mine", readingMoodConfiguration);
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
     }

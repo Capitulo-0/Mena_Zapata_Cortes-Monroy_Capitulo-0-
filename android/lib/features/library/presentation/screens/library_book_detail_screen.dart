@@ -580,17 +580,30 @@ class _LibraryBookDetailScreenState extends State<LibraryBookDetailScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          _sectionTitle('COMENTARIOS DE LA COMUNIDAD'),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () {
-                if (_allowCommentAction()) _showCommentEditor();
-              },
-              child: Text('Comentar', style: GoogleFonts.inter(color: _accent, fontSize: 7, fontWeight: FontWeight.w700)),
-            ),
+          Row(
+            children: [
+              Expanded(child: _sectionTitle('COMENTARIOS DE LA COMUNIDAD', flexibleText: true)),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  if (_allowCommentAction()) _showCommentEditor();
+                },
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 12),
+                label: const Text('Comentar'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _accent,
+                  backgroundColor: _accent.withValues(alpha: 0.035),
+                  side: BorderSide(color: _gold.withValues(alpha: 0.45)),
+                  minimumSize: const Size(0, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  textStyle: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 9),
           if (_social?.busy == true) LinearProgressIndicator(color: _accent, backgroundColor: _gold.withValues(alpha: 0.16), minHeight: 2),
           if (_social?.error != null)
             TextButton(onPressed: () => _social?.refresh(), child: Text('${_social!.error} Reintentar', style: GoogleFonts.inter(color: _accent, fontSize: 7))),
@@ -671,47 +684,133 @@ class _LibraryBookDetailScreenState extends State<LibraryBookDetailScreen> {
 
   Widget _buildLibraryStatusAction() {
     final isRead = _status == BookStatus.leido;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_isFree ? 'Disponible para leer en Capítulo 0'
-        : 'No disponible para lectura en Capítulo 0. Registra tu progreso si lees en físico, ebook u otra plataforma.'),
-      Text(widget.book.isBackendBook ? 'Seguimiento privado guardado en tu cuenta' : 'Disponibilidad simulada · Demo', style: const TextStyle(fontSize: 11)),
-      const SizedBox(height: 8),
-      Text('Estado: ${isRead ? 'Leído' : _status == BookStatus.porLeer ? 'Por leer' : 'Leyendo'} · Progreso: $_progress%',
-        style: TextStyle(color: _textPrimary, fontWeight: isRead ? FontWeight.w700 : FontWeight.w400)),
-      LinearProgressIndicator(value: _progress / 100),
-      ReadingStatusField(status: _status ?? BookStatus.porLeer, onChanged: (status) async {
-        await widget.onStatusChanged(status);
-        if (!mounted) return;
-        setState(() {
-          _status = widget.readStatus?.call() ?? status;
-          _progress = widget.readProgress?.call() ?? (status == BookStatus.porLeer ? 0
-            : status == BookStatus.leido ? 100 : _progress.clamp(0, 99));
-        });
-      }),
-      const SizedBox(height: 8),
-      SizedBox(width: double.infinity, child: isRead
-        ? OutlinedButton(onPressed: widget.onRead == null ? null : _openReading,
-          child: Text(_isFree ? 'Abrir libro' : 'Registrar lectura'))
-        : FilledButton(onPressed: widget.onRead == null ? null : _openReading,
-          child: Text(_isFree ? (_status ?? BookStatus.porLeer).readingActionLabel : 'Registrar lectura'))),
-      if (widget.onRemove != null) TextButton.icon(onPressed: () async {
-        final removed = await widget.onRemove!();
-        if (removed && mounted) Navigator.of(context).pop();
-      }, icon: const Icon(Icons.remove_circle_outline, size: 16), label: const Text('Eliminar de Mi Biblioteca')),
-    ]);
-  }
+    final statusLabel = isRead
+        ? 'Leído'
+        : _status == BookStatus.porLeer ? 'Por leer' : 'Leyendo';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final removeColor = isDark ? const Color(0xFFD4A39E) : const Color(0xFF96635D);
+    final readLabel = _isFree
+        ? (isRead ? 'Abrir libro' : (_status ?? BookStatus.porLeer).readingActionLabel)
+        : 'Registrar lectura';
 
-  Widget _sectionTitle(String text) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          text,
-          style: GoogleFonts.cinzel(
-            color: _textPrimary,
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
+        _sectionTitle('MI LECTURA'),
+        const SizedBox(height: 11),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: _gold.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_isFree) ...[
+                Text('Disponible para leer en Capítulo 0',
+                  style: GoogleFonts.inter(color: _textSecondary, fontSize: 9)),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('ESTADO DE LECTURA', style: GoogleFonts.inter(
+                          color: _textSecondary, fontSize: 7,
+                          fontWeight: FontWeight.w600, letterSpacing: 0.6)),
+                        const SizedBox(height: 5),
+                        Text(statusLabel, style: GoogleFonts.merriweather(
+                          color: _textPrimary, fontSize: 11, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('PROGRESO', style: GoogleFonts.inter(
+                        color: _textSecondary, fontSize: 7,
+                        fontWeight: FontWeight.w600, letterSpacing: 0.6)),
+                      const SizedBox(height: 3),
+                      Text('$_progress%', style: GoogleFonts.cinzel(
+                        color: _textPrimary, fontSize: 15, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: _progress / 100,
+                  minHeight: 7,
+                  color: _gold,
+                  backgroundColor: _gold.withValues(alpha: 0.18),
+                ),
+              ),
+              ReadingStatusField(compact: true, status: _status ?? BookStatus.porLeer, onChanged: (status) async {
+                await widget.onStatusChanged(status);
+                if (!mounted) return;
+                setState(() {
+                  _status = widget.readStatus?.call() ?? status;
+                  _progress = widget.readProgress?.call() ?? (status == BookStatus.porLeer ? 0
+                    : status == BookStatus.leido ? 100 : _progress.clamp(0, 99));
+                });
+              }),
+              FilledButton.icon(
+                onPressed: widget.onRead == null ? null : _openReading,
+                icon: const Icon(Icons.auto_stories_outlined, size: 17),
+                label: Text(readLabel),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: _background,
+                  minimumSize: const Size(0, 46),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  textStyle: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (widget.onRemove != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final removed = await widget.onRemove!();
+                    if (removed && mounted) Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.remove_circle_outline, size: 15),
+                  label: const Text('Eliminar de Mi Biblioteca'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: removeColor,
+                    side: BorderSide(color: removeColor.withValues(alpha: 0.32)),
+                    backgroundColor: removeColor.withValues(alpha: 0.045),
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    textStyle: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _sectionTitle(String text, {bool flexibleText = false}) {
+    final heading = Text(
+      text,
+      style: GoogleFonts.cinzel(
+        color: _textPrimary,
+        fontSize: 9.5,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    return Row(
+      children: [
+        if (flexibleText) Flexible(flex: 5, child: heading) else heading,
         const SizedBox(width: 9),
         Expanded(
           child: Container(
