@@ -19,6 +19,7 @@ class ProfileMainCard extends StatelessWidget {
     this.onFollowingTap,
     this.booksLabel = 'Total Leídos',
     this.showStats = true,
+    this.identityOnly = false,
     this.verifiedOrganizer = false,
   });
 
@@ -35,6 +36,7 @@ class ProfileMainCard extends StatelessWidget {
   final VoidCallback? onFollowingTap;
   final String booksLabel;
   final bool showStats;
+  final bool identityOnly;
   final bool verifiedOrganizer;
 
   String get memberSince {
@@ -134,7 +136,7 @@ class ProfileMainCard extends StatelessWidget {
                       child: _ProfileAvatar(avatarUrl: avatarUrl),
                     ),
                   ),
-                  if (moodEmoji != null && moodEmoji!.isNotEmpty)
+                  if (!identityOnly && moodEmoji != null && moodEmoji!.isNotEmpty)
                     Positioned(
                       right: -5,
                       bottom: -4,
@@ -184,20 +186,22 @@ class ProfileMainCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      memberSince,
-                      style: GoogleFonts.inter(
-                        color: textSecondaryColor,
-                        fontSize: 8,
+                    if (!identityOnly) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        memberSince,
+                        style: GoogleFonts.inter(
+                          color: textSecondaryColor,
+                          fontSize: 8,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
 
               // Insignia pública de organizador verificado.
-              if (verifiedOrganizer) ...[
+              if (!identityOnly && verifiedOrganizer) ...[
                 const SizedBox(width: 8),
                 Tooltip(
                   message: 'Organizador verificado por Capítulo 0',
@@ -247,19 +251,21 @@ class ProfileMainCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 11),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              biography,
-              style: GoogleFonts.merriweather(
-                color: textPrimaryColor,
-                fontSize: 10,
-                height: 1.55,
+          if (!identityOnly) ...[
+            const SizedBox(height: 11),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                biography,
+                style: GoogleFonts.merriweather(
+                  color: textPrimaryColor,
+                  fontSize: 10,
+                  height: 1.55,
+                ),
               ),
             ),
-          ),
-          if (showStats && stats.isNotEmpty) ...[
+          ],
+          if (!identityOnly && showStats && stats.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 8),

@@ -345,6 +345,20 @@ class _MapsScreenState extends State<MapsScreen> with WidgetsBindingObserver {
     await _loadNearbyPlaces(forceRefresh: true);
   }
 
+  Future<void> _refreshMapData() async {
+    await _loadUserLocation(centerMap: false);
+
+    if (!mounted) return;
+
+    await _loadNearbyPlaces(forceRefresh: true);
+
+    if (!mounted) return;
+
+    if (_placesError != null) {
+      _showLocationMessage(_placesError!);
+    }
+  }
+
   Future<void> _loadUserLocation({required bool centerMap}) async {
     if (_locationLoading) return;
 
@@ -695,11 +709,20 @@ class _MapsScreenState extends State<MapsScreen> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            MapsHeader(currentName: widget.currentName),
-            MapsFilters(
-              scrollController: _filterScrollController,
-              selectedFilter: _selectedFilter,
-              onFilterTap: _selectFilter,
+            RefreshIndicator(
+              onRefresh: _refreshMapData,
+              child: ListView(
+                shrinkWrap: true,
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  MapsHeader(currentName: widget.currentName),
+                  MapsFilters(
+                    scrollController: _filterScrollController,
+                    selectedFilter: _selectedFilter,
+                    onFilterTap: _selectFilter,
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: Padding(

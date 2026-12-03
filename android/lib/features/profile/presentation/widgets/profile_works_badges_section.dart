@@ -204,11 +204,29 @@ extension _ProfileWorksBadgesSection on _ProfileScreenState {
     );
   }
 
-  void _openPublishedWork(WriterStory story) {
+  Future<WriterStory?> _loadVisibleCommunityStory(WriterStory story) async {
+    final read = widget.readCommunityStory;
+    if (read == null) return story;
+    try {
+      return await read(story.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Esta historia no está disponible.')),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _openPublishedWork(WriterStory story) async {
+    final visible = widget.readOnly ? await _loadVisibleCommunityStory(story) : story;
+    if (!mounted || visible == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PublishedStoryScreen(
-          story: story,
+          socialApi: widget.socialApi,
+          story: visible,
           currentUsername: widget.username,
         ),
       ),
@@ -455,6 +473,9 @@ extension _ProfileWorksBadgesSection on _ProfileScreenState {
           MaterialPageRoute<void>(
             builder: (_) => HomeBookDetailScreen(
               book: bookData,
+              socialApi: widget.socialApi ?? (widget.followRepository is ApiFollowRepository
+                  ? (widget.followRepository as ApiFollowRepository).api
+                  : null),
               initialProgress: widget.progresses[book.id] ?? 0,
               readStatus: () => widget.statuses[book.id],
               readProgress: () => widget.progresses[book.id] ?? 0,
@@ -488,7 +509,11 @@ extension _ProfileWorksBadgesSection on _ProfileScreenState {
           ),
         )
         .then((_) {
-          if (mounted) _updateState(() {});
+          if (mounted) {
+            _updateState(() {
+              if (_selectedTab == 'resenas') _reloadOwnReviews();
+            });
+          }
         });
   }
 

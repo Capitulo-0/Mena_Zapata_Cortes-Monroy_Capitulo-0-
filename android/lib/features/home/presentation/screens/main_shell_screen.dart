@@ -16,6 +16,7 @@ import '../../../verification/data/organizer_verification_repository.dart';
 import '../../../profile/data/user_search_repository.dart';
 import '../../../profile/data/public_profile_repository.dart';
 import '../../../notifications/data/notification_repository.dart';
+import '../../../profile/data/user_block_repository.dart';
 import '../../../follow/data/follow_repository.dart';
 import '../../../notifications/presentation/screens/notifications_screen.dart';
 import '../../../auth/domain/domain_user.dart';
@@ -57,6 +58,7 @@ class MainShellScreen extends StatefulWidget {
     this.userSearchRepository,
     this.publicProfileRepository,
     this.notificationRepository,
+    this.userBlockRepository,
     this.followRepository,
     this.accountRepository,
     this.onProfileUpdated,
@@ -72,6 +74,7 @@ class MainShellScreen extends StatefulWidget {
   final UserSearchRepository? userSearchRepository;
   final PublicProfileRepository? publicProfileRepository;
   final NotificationRepository? notificationRepository;
+  final UserBlockRepository? userBlockRepository;
   final OrganizerVerificationRepository? verificationRepository;
   final ReadingClubRepository? readingClubRepository;
   final FollowRepository? followRepository;
@@ -161,18 +164,56 @@ class _MainShellScreenState extends State<MainShellScreen> {
   bool _headerCompact = false;
 
   int _unreadNotificationsCount = 0;
+  int _unreadNotificationsGeneration = 0;
 
   Future<void> _refreshUnreadNotifications() async {
     final repository = widget.notificationRepository;
     if (widget.isGuest || repository == null) return;
+    final generation = ++_unreadNotificationsGeneration;
     try {
       final count = await repository.getUnreadCount();
-      if (!mounted) return;
+      if (!mounted || generation != _unreadNotificationsGeneration) return;
       setState(() => _unreadNotificationsCount = count);
     } catch (_) {
       // El buzón mostrará cualquier error de red al abrirse.
       // No bloqueamos Inicio por un fallo del contador.
     }
+  }
+
+  Future<void> _refreshHomeData() async {
+    final tasks = <Future<dynamic>>[
+      _loadHomeClubs(),
+      _loadMyClubs(),
+      _loadPersistedFavoriteBooks(),
+      _loadWriterStories(),
+      _refreshUnreadNotifications(),
+    ];
+
+    final library = _remoteLibrary;
+
+    if (library != null) {
+      tasks.add(library.load());
+    }
+
+    await Future.wait<dynamic>(tasks);
+  }
+
+  Future<void> _refreshProfileData() async {
+    final tasks = <Future<dynamic>>[
+      _loadMyClubs(),
+      _loadPersistedFavoriteBooks(),
+      _loadWriterStories(),
+      _loadSavedCommunityStories(),
+      _loadOrganizerVerification(),
+    ];
+
+    final library = _remoteLibrary;
+
+    if (library != null) {
+      tasks.add(library.load());
+    }
+
+    await Future.wait<dynamic>(tasks);
   }
 
   Future<void> _openNotifications() async {
@@ -297,7 +338,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
       _bookStatuses.clear();
       _bookProgresses.clear();
       _readingRecords.clear();
-      _bookReviews.clear();
       _favoriteBookIds.clear();
       _lastAdvancedBookId = null;
       _remoteLibrary = LibraryController(widget.libraryRepository!)
@@ -723,21 +763,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
     22: 100,
   };
 
-  final Map<int, BookReview> _bookReviews = {
-    1: const BookReview(
-      rating: 5,
-      text: 'Ingeniosa, elegante y profundamente humana. Elizabeth Bennet sigue siendo una de mis protagonistas favoritas.',
-    ),
-    2: const BookReview(
-      rating: 5,
-      text: 'Una obra intensa y oscura que se queda contigo mucho después de cerrar el libro.',
-    ),
-    4: const BookReview(
-      rating: 4,
-      text: 'Más melancólica y filosófica de lo que recordaba. Una lectura gótica preciosa.',
-      isPublic: false,
-    ),
-  };
+  // Compatibility only; reviews are persisted by SocialApiRepository.
+  static const Map<int, BookReview> _bookReviews = {};
 
   final Set<int> _favoriteBookIds = <int>{};
   int _favoriteBooksGeneration = 0;
@@ -766,25 +793,30 @@ class _MainShellScreenState extends State<MainShellScreen> {
   final Map<String, WriterPublication> _savedCommunityStories = {};
   final Set<String> _savingCommunityStoryIds = {};
   int _savedStoriesGeneration = 0;
+  int _blockVisibilityGeneration = 0;
+  Set<String>? _visibleCommunityFavorites;
 
   CommunityWriterRepository? get _communityRepository =>
       widget.writerRepository is CommunityWriterRepository
-          ? widget.writerRepository! as CommunityWriterRepository : null;
+      ? widget.writerRepository! as CommunityWriterRepository
+      : null;
 
-  Future<void> _loadSavedCommunityStories() async {
+  Future<bool> _loadSavedCommunityStories() async {
     final repository = _communityRepository;
     final request = ++_savedStoriesGeneration;
-    if (widget.isGuest || repository == null) return;
+    if (widget.isGuest || repository == null) return true;
     try {
       final stories = await repository.getSavedPublications();
-      if (!mounted || request != _savedStoriesGeneration) return;
+      if (!mounted || request != _savedStoriesGeneration) return true;
       setState(() {
         _savedCommunityStories
           ..clear()
           ..addEntries(stories.map((s) => MapEntry(s.id, s)));
       });
+      return true;
     } catch (_) {
       // Keep existing stories if refreshing fails; never invent remote saves.
+      return !mounted || request != _savedStoriesGeneration;
     }
   }
 
@@ -799,19 +831,23 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _savedCommunityStories.containsKey(story.id)) {
       return _savedCommunityStories.containsKey(story.id);
     }
+    final visibilityGeneration = _blockVisibilityGeneration;
     setState(() => _savingCommunityStoryIds.add(story.id));
     try {
       await repository.savePublication(story.id);
-      if (!mounted) return false;
+      if (!mounted || visibilityGeneration != _blockVisibilityGeneration) return false;
       ++_savedStoriesGeneration;
       setState(() => _savedCommunityStories[story.id] = story);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Historia añadida a tu biblioteca.')));
+        const SnackBar(content: Text('Historia añadida a tu biblioteca.')),
+      );
       return true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No pudimos guardar la historia. Reintenta.')),
+          const SnackBar(
+            content: Text('No pudimos guardar la historia. Reintenta.'),
+          ),
         );
       }
       return false;
@@ -1179,9 +1215,86 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _saveBookReview(int bookId, BookReview review) {
-    setState(() {
-      _bookReviews[bookId] = review;
-    });
+    // Legacy callback retained for constructor compatibility.
+  }
+
+  Future<bool> _setHomeFavorite(
+    Map<String, dynamic> data,
+    bool favorite,
+  ) async {
+    if (widget.isGuest) {
+      _showGuestAccessDialog();
+      return false;
+    }
+    final repository = widget.publicProfileRepository;
+    final catalog = widget.catalogRepository;
+    final library = _remoteLibrary;
+    final accountId = widget.profileUser?.id;
+    final api = catalog is ApiCatalogRepository ? catalog.api : null;
+    final uid = api?.auth.currentUser?.uid;
+    bool sameAccount() => mounted &&
+        !widget.isGuest &&
+        widget.profileUser?.id == accountId &&
+        identical(widget.publicProfileRepository, repository) &&
+        identical(widget.catalogRepository, catalog) &&
+        identical(_remoteLibrary, library) &&
+        (api == null || (uid != null && api.auth.currentUser?.uid == uid));
+
+    try {
+      if (repository is! ProfileActivitySource || !sameAccount()) {
+        throw const ApiFailure(400, 'No están disponibles los favoritos.');
+      }
+      final ProfileActivitySource source = repository as ProfileActivitySource;
+      final volumeId = data['googleVolumeId'];
+      final matches = _libraryBooks.where((book) => book.isBackendBook &&
+          (volumeId is String && volumeId.isNotEmpty
+              ? book.googleVolumeId == volumeId
+              : data['isBackendBook'] == true && book.id == data['id']));
+      LibraryBook? resolved = matches.isEmpty ? null : matches.first;
+      if (resolved == null && volumeId is String && volumeId.isNotEmpty &&
+          catalog != null) {
+        final imported = api == null
+            ? await catalog.importBook(volumeId)
+            : await api.request('POST', '/api/books/import/google-books',
+                body: {'volumeId': volumeId}, expectedUid: uid);
+        resolved = LibraryEntry.parseBook(imported);
+        if (resolved.googleVolumeId != volumeId) {
+          throw const ApiFailure(502, 'El catálogo devolvió un libro no válido.');
+        }
+      }
+      if (!sameAccount()) return false;
+      final id = resolved?.id ??
+          (data['isBackendBook'] == true ? data['id'] : null);
+      if (id is! int || id <= 0) {
+        throw const ApiFailure(400, 'Este libro no tiene un identificador válido.');
+      }
+      // Persist only the favorite, never a personal library entry.
+      await source.setMyFavoriteBook(id, favorite: favorite);
+      if (!sameAccount()) return false;
+      if (resolved != null && library != null) {
+        library.rememberCatalogBook(resolved);
+      }
+      ++_favoriteBooksGeneration;
+      setState(() {
+        if (resolved != null && library == null &&
+            !_libraryBooks.any((book) => book.id == id)) {
+          _libraryBooks.add(resolved);
+        }
+        if (favorite) {
+          _favoriteBookIds.add(id);
+        } else {
+          _favoriteBookIds.remove(id);
+        }
+      });
+      return true;
+    } catch (_) {
+      if (mounted && sameAccount()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No pudimos actualizar tus favoritos.')),
+        );
+      }
+      return false;
+    }
   }
 
   Future<void> _toggleFavoriteBook(int bookId) async {
@@ -1230,6 +1343,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _favoriteCommunityStories.remove(story.id);
       } else {
         _favoriteCommunityStories[story.id] = story;
+        _visibleCommunityFavorites?.add(story.id);
       }
     });
   }
@@ -1556,9 +1670,37 @@ class _MainShellScreenState extends State<MainShellScreen> {
   int get _lastAdvancedBookProgress =>
       _bookProgresses[_lastAdvancedBook?.id] ?? 0;
 
+  void _refreshBlockSensitiveContent() {
+    final generation = ++_blockVisibilityGeneration;
+    setState(() {
+      _savedCommunityStories.clear();
+      _unreadNotificationsCount = 0;
+      _visibleCommunityFavorites = _favoriteCommunityStories.isEmpty ? null : <String>{};
+    });
+    if (_visibleCommunityFavorites != null) {
+      unawaited(_refreshCommunityFavorites(generation));
+    }
+    _homeKey.currentState?.reloadCommunityStories();
+    unawaited(_loadSavedCommunityStories());
+    unawaited(_refreshUnreadNotifications());
+  }
+
+  Future<void> _refreshCommunityFavorites(int generation) async {
+    final repository = _communityRepository;
+    if (repository == null) return;
+    try {
+      final publications = await repository.getPublications();
+      if (!mounted || generation != _blockVisibilityGeneration) return;
+      setState(() => _visibleCommunityFavorites = publications.map((story) => story.id).toSet());
+    } catch (_) {
+      // Do not show cached publications after a visibility change until confirmed.
+    }
+  }
+
   List<Widget> _mainScreens() {
     return [
       HomeScreen(
+        onRefresh: _refreshHomeData,
         readingClubRepository: widget.readingClubRepository,
         catalogRepository: widget.catalogRepository,
         userSearchRepository: widget.userSearchRepository,
@@ -1589,6 +1731,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           _saveBookReview(bookId, review);
         },
         favoriteBookIds: _favoriteBookIds,
+        onSetFavoriteBook: _setHomeFavorite,
         onToggleFavoriteBook: (bookId) {
           if (widget.isGuest) {
             _showGuestAccessDialog();
@@ -1633,9 +1776,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onOpenProfile: () => _selectTab(4),
       ),
       LibraryScreen(
+        socialApi: widget.catalogRepository is ApiCatalogRepository
+            ? (widget.catalogRepository as ApiCatalogRepository).api
+            : null,
         savedCommunityStories: _savedCommunityStories.values.toList(),
         communityWriterRepository: _communityRepository,
         onRemoveCommunityStory: _removeSavedCommunityStory,
+        onRefreshCommunityStories: _loadSavedCommunityStories,
         onOpenCommunityAuthor: (story) {
           final username = story.authorUsername;
           if (username != null && username.isNotEmpty) {
@@ -1681,11 +1828,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
         PublicProfileScreen(
           key: ValueKey('visited-profile-${_visitingUsername!}'),
           username: _visitingUsername!,
+          blocks: widget.userBlockRepository,
+          readCommunityStory: _communityRepository?.readPublication,
+          onBlocksChanged: _refreshBlockSensitiveContent,
           repository: widget.publicProfileRepository!,
           followRepository: widget.followRepository,
         )
       else
         ProfileScreen(
+          onRefresh: _refreshProfileData,
+          socialActive: selectedIndex == 4,
+          socialApi: widget.catalogRepository is ApiCatalogRepository
+              ? (widget.catalogRepository as ApiCatalogRepository).api
+              : null,
           readingMoodSource: widget.isGuest
               ? null
               : (widget.publicProfileRepository is ReadingMoodSource
@@ -1715,7 +1870,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
           progresses: widget.isGuest ? const <int, int>{} : _bookProgresses,
           reviews: _bookReviews,
           favorites: _favoriteBookIds,
-          favoriteCommunityStories: _favoriteCommunityStories.values.toList(),
+          readCommunityStory: _communityRepository?.readPublication,
+          favoriteCommunityStories: _favoriteCommunityStories.values.where((story) =>
+              _visibleCommunityFavorites?.contains(story.id) ?? true).toList(),
           onToggleCommunityStoryFavorite: _toggleFavoriteCommunityStory,
           onStatusChanged: _changeBookStatus,
           onProgressChanged: _changeBookProgress,
@@ -1730,6 +1887,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   Widget build(BuildContext context) {
     if (showSettings) {
       return SettingsScreen(
+        blocks: widget.userBlockRepository,
+        onBlocksChanged: _refreshBlockSensitiveContent,
         accountRepository: widget.accountRepository,
         readingClubRepository: widget.isGuest
             ? null

@@ -8,10 +8,15 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../social/data/social_api_repository.dart';
+import '../../../social/models/social_review.dart';
+import '../../../social/models/own_book_review_entry.dart';
 import '../../../follow/data/follow_repository.dart';
 import '../../../follow/presentation/screens/follow_lists_screen.dart';
 import '../../data/profile_demo_data.dart';
 import '../../data/public_profile_repository.dart';
+import '../../domain/profile_genre_normalizer.dart';
 import '../../domain/reading_mood.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_main_card.dart';
@@ -32,7 +37,11 @@ part '../widgets/profile_works_badges_section.dart';
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
+    this.onRefresh,
     this.onReadBook,
+    this.readCommunityStory,
+    this.socialApi,
+    this.socialActive = false,
     this.followRepository,
     this.onOpenSocialProfile,
     this.readOnly = false,
@@ -69,7 +78,11 @@ class ProfileScreen extends StatefulWidget {
     required this.publishedStories,
   });
 
+  final Future<WriterStory> Function(String)? readCommunityStory;
+  final ApiClient? socialApi;
+  final bool socialActive;
   final Future<int?> Function(BuildContext context, int bookId)? onReadBook;
+  final Future<void> Function()? onRefresh;
 
   final FollowRepository? followRepository;
   final ValueChanged<String>? onOpenSocialProfile;
@@ -119,6 +132,41 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  Future<List<OwnBookReviewEntry>>? _realReviews;
+  String? _reviewsUid;
+
+  void _reloadOwnReviews() {
+    final api = widget.socialApi;
+    final uid = api?.auth.currentUser?.uid;
+    _reviewsUid = uid;
+    _realReviews = null;
+    if (widget.readOnly || api == null || uid == null || !widget.socialActive) {
+      return;
+    }
+
+    _realReviews = _fetchOwnReviews(api, uid);
+  }
+
+  Future<List<OwnBookReviewEntry>> _fetchOwnReviews(
+    ApiClient api,
+    String uid,
+  ) async {
+    final repository = SocialApiRepository(api, expectedUid: uid);
+    final entries = await repository.listOwnBookReviews();
+    if (api.auth.currentUser?.uid != uid) throw ApiFailure.forStatus(401);
+    // Do not associate anonymous or private reviews with the profile.
+    return entries
+        .where((entry) => entry.review.visibility == ReviewVisibility.public)
+        .toList(growable: false);
+  }
+
+  void _selectProfileTab(String tab) {
+    setState(() {
+      _selectedTab = tab;
+      if (tab == 'resenas') _reloadOwnReviews();
+    });
+  }
+
   FollowCounts? _socialCounts;
   bool _socialCountsLoading = false;
   String? _socialCountsError;
@@ -137,6 +185,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void didUpdateWidget(covariant ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.socialApi != oldWidget.socialApi ||
+        widget.socialActive != oldWidget.socialActive ||
+        widget.readOnly != oldWidget.readOnly ||
+        widget.socialApi?.auth.currentUser?.uid != _reviewsUid) {
+      if (_selectedTab == 'resenas') {
+        _reloadOwnReviews();
+      } else {
+        _realReviews = null;
+      }
+    }
     if (widget.username != oldWidget.username ||
         widget.followRepository != oldWidget.followRepository ||
         widget.readOnly != oldWidget.readOnly ||
@@ -347,18 +405,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   int get _booksReadThisYear => _readBooks.length;
 
-  Map<String, int> get _genreCounts {
-    final result = <String, int>{};
+  Map<ProfileGenre, int> get _genreCounts {
+    final result = <ProfileGenre, int>{};
     for (final book in _readBooks) {
-      result.update(book.genre, (value) => value + 1, ifAbsent: () => 1);
+      for (final genre in normalizeProfileGenres(book)) {
+        result.update(genre, (value) => value + 1, ifAbsent: () => 1);
+      }
     }
     return result;
   }
 
-  List<MapEntry<String, int>> get _topGenres {
+  List<MapEntry<ProfileGenre, int>> get _topGenres {
     final entries = _genreCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        return byCount != 0 ? byCount : a.key.index.compareTo(b.key.index);
+      });
     return entries.take(4).toList();
+  }
+
+  Future<void> _refreshProfile() async {
+    final tasks = <Future<void>>[];
+
+    if (!widget.readOnly) {
+      tasks.add(_loadSocialCounts());
+      tasks.add(_loadReadingMood());
+    }
+
+    final externalRefresh = widget.onRefresh;
+
+    if (externalRefresh != null) {
+      tasks.add(externalRefresh());
+    }
+
+    await Future.wait(tasks);
+
+    if (!mounted) return;
+
+    if (_selectedTab == 'resenas') {
+      final previousReviews = _realReviews;
+      final previousUid = _reviewsUid;
+      final api = widget.socialApi;
+      setState(() {
+        _reloadOwnReviews();
+      });
+      final refresh = _realReviews;
+      final refreshUid = _reviewsUid;
+      if (refresh != null) {
+        try {
+          await refresh;
+        } catch (_) {
+          if (mounted &&
+              identical(_realReviews, refresh) &&
+              widget.socialApi == api &&
+              api?.auth.currentUser?.uid == refreshUid) {
+            if (previousReviews != null && previousUid == refreshUid) {
+              setState(() => _realReviews = previousReviews);
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('No se pudieron cargar las reseñas.')),
+            );
+          }
+        }
+      }
+    }
+
+    if (!mounted) return;
+
+    if (_socialCountsError != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(_socialCountsError!)));
+    }
   }
 
   @override
@@ -367,62 +485,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
       color: _backgroundColor,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 12),
-            _buildMainProfileCard(),
-            if (widget.visitorAction != null) ...[
+        child: RefreshIndicator(
+          onRefresh: _refreshProfile,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
+            children: [
+              _buildHeader(),
               const SizedBox(height: 12),
-              widget.visitorAction!,
-            ],
-            if (_socialCountsLoading || _socialCountsError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 7),
-                child: Row(
-                  children: [
-                    if (_socialCountsLoading)
-                      const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    if (_socialCountsLoading) const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _socialCountsLoading
-                            ? 'Actualizando seguidores…'
-                            : _socialCountsError!,
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          color: _textSecondaryColor,
+              _buildMainProfileCard(),
+              if (widget.visitorAction != null) ...[
+                const SizedBox(height: 12),
+                widget.visitorAction!,
+              ],
+              if (_socialCountsLoading || _socialCountsError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Row(
+                    children: [
+                      if (_socialCountsLoading)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      if (_socialCountsLoading) const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _socialCountsLoading
+                              ? 'Actualizando seguidores…'
+                              : _socialCountsError!,
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            color: _textSecondaryColor,
+                          ),
                         ),
                       ),
-                    ),
-                    if (_socialCountsError != null)
-                      TextButton(
-                        onPressed: _loadSocialCounts,
-                        child: const Text('Reintentar'),
-                      ),
-                  ],
+                      if (_socialCountsError != null)
+                        TextButton(
+                          onPressed: _loadSocialCounts,
+                          child: const Text('Reintentar'),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            const SizedBox(height: 12),
-            _buildReaderMoodCard(),
-            const SizedBox(height: 12),
-            _buildClubsCard(),
-            const SizedBox(height: 12),
-            _buildFavoriteQuote(),
-            const SizedBox(height: 12),
-            _buildBookDna(),
-            const SizedBox(height: 12),
-            _buildReadingChallenge(),
-            const SizedBox(height: 13),
-            _buildTabs(),
-            const SizedBox(height: 10),
-            _buildSelectedTab(),
-          ],
+              const SizedBox(height: 12),
+              _buildReaderMoodCard(),
+              const SizedBox(height: 12),
+              _buildClubsCard(),
+              const SizedBox(height: 12),
+              _buildFavoriteQuote(),
+              const SizedBox(height: 12),
+              _buildBookDna(),
+              const SizedBox(height: 12),
+              _buildReadingChallenge(),
+              const SizedBox(height: 13),
+              _buildTabs(),
+              const SizedBox(height: 10),
+              _buildSelectedTab(),
+            ],
+          ),
         ),
       ),
     );

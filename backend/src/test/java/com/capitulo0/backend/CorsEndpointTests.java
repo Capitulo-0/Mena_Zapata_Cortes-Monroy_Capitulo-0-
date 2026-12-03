@@ -78,8 +78,18 @@ class CorsEndpointTests {
         String headers
     ) throws Exception {
 
+        return preflight("/api/me/provision", origin, method, headers);
+    }
+
+    HttpResponse<String> preflight(
+        String path,
+        String origin,
+        String method,
+        String headers
+    ) throws Exception {
+
         return client.send(
-            request("/api/me/provision")
+            request(path)
                 .header("Origin", origin)
                 .header("Access-Control-Request-Method", method)
                 .header("Access-Control-Request-Headers", headers)
@@ -103,6 +113,25 @@ class CorsEndpointTests {
             response.headers()
                 .firstValue("Access-Control-Allow-Credentials")
         ).isEmpty();
+    }
+
+    @Test
+    void readingMoodAllowsPutPreflightFromConfiguredOrigin()
+            throws Exception {
+
+        var response = preflight(
+            "/api/me/reading-mood",
+            ORIGIN,
+            "PUT",
+            "authorization,content-type"
+        );
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertCors(response);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Methods"))
+            .hasValueSatisfying(methods -> assertThat(methods).contains("PUT"));
+
+        verifyNoInteractions(verifier);
     }
 
     @Test

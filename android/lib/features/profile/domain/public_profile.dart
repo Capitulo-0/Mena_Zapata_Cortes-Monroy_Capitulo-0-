@@ -7,6 +7,7 @@ class PublicProfile {
     required this.isPrivate,
     required this.canViewContent,
     this.verifiedOrganizer = false,
+    this.blockedByMe = false,
     this.displayName,
     this.biography,
     this.avatarUrl,
@@ -26,6 +27,7 @@ class PublicProfile {
   final bool isPrivate;
   final bool canViewContent;
   final bool verifiedOrganizer;
+  final bool blockedByMe;
   final int? followersCount;
   final int? followingCount;
   final int? booksCount;
@@ -43,6 +45,7 @@ class PublicProfile {
           : DateTime.parse(json['createdAt'] as String),
       isPrivate: json['isPrivate'] == true,
       canViewContent: json['canViewContent'] == true,
+      blockedByMe: json['blockedByMe'] == true,
       verifiedOrganizer: json['verifiedOrganizer'] == true,
       followersCount: (json['followersCount'] as num?)?.toInt(),
       followingCount: (json['followingCount'] as num?)?.toInt(),

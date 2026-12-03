@@ -1,3 +1,4 @@
+import '../../../writer/services/writer_api_repository.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -51,7 +52,8 @@ class HomeScreen extends StatefulWidget {
     this.catalogBooks,
     this.catalogRepository,
     this.recommendationRepository,
-
+    this.onRefresh,
+    
     this.userSearchRepository,
     this.communityWriterRepository,
     this.progresses = const {},
@@ -73,6 +75,7 @@ class HomeScreen extends StatefulWidget {
     required this.onReviewSaved,
     required this.favoriteBookIds,
     required this.onToggleFavoriteBook,
+    this.onSetFavoriteBook,
     required this.favoriteCommunityStoryIds,
     required this.onToggleCommunityStoryFavorite,
     this.savedCommunityStoryIds = const <String>{},
@@ -89,7 +92,8 @@ class HomeScreen extends StatefulWidget {
 
   final CatalogRepository? catalogRepository;
   final HomeRecommendationRepository? recommendationRepository;
-
+  final Future<void> Function()? onRefresh;
+  
   final UserSearchRepository? userSearchRepository;
   final CommunityWriterRepository? communityWriterRepository;
   final List<Map<String, dynamic>>? catalogBooks;
@@ -116,6 +120,8 @@ class HomeScreen extends StatefulWidget {
 
   final Set<int> favoriteBookIds;
   final ValueChanged<int> onToggleFavoriteBook;
+  final Future<bool> Function(Map<String, dynamic> book, bool favorite)?
+  onSetFavoriteBook;
 
   final Set<String> favoriteCommunityStoryIds;
   final ValueChanged<WriterStory> onToggleCommunityStoryFavorite;
@@ -134,7 +140,7 @@ class HomeScreen extends StatefulWidget {
   onContinueReadingProgressChanged;
 
   @override
-  State<HomeScreen> createState() => HomeScreenState();
+State<HomeScreen> createState() => HomeScreenState();
 }
 
 class HomeScreenState extends State<HomeScreen> {
@@ -148,6 +154,35 @@ class HomeScreenState extends State<HomeScreen> {
   BuildContext? _geminiDialogContext;
   int carouselOffset = 0;
   HomeRecommendations? _visibleRecommendations;
+
+  Future<void> _refreshHome() async {
+    final tasks = <Future<void>>[
+      _recommendations.load(),
+      reloadCommunityStories(),
+    ];
+
+    final externalRefresh = widget.onRefresh;
+
+    if (externalRefresh != null) {
+      tasks.add(externalRefresh());
+    }
+
+    await Future.wait(tasks);
+
+    if (!mounted) return;
+
+    final error = _recommendations.error ?? _communityError;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error),
+          ),
+        );
+    }
+  }
 
   @override
   void initState() {
@@ -327,9 +362,12 @@ class HomeScreenState extends State<HomeScreen> {
       color: _background,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 130),
-          children: [
+        child: RefreshIndicator(
+          onRefresh: _refreshHome,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 130),
+            children: [
             if (!searchSubmitted) _buildWelcome(),
             if (_openingBook) const LinearProgressIndicator(),
             HomeSearchSection(
@@ -371,9 +409,9 @@ class HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
-  }
-
+    ),
+  );
+}
   Widget _buildWelcome() {
     return HomeWelcomeSection(
       isGuest: widget.isGuest,
@@ -525,6 +563,8 @@ class HomeScreenState extends State<HomeScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PublishedStoryScreen(
+          socialApi: repository is ApiWriterRepository ? (repository).api : null,
+          socialExpectedUid: repository is ApiWriterRepository ? (repository).ownerUid : null,
             story: story,
             currentUsername: widget.currentUsername,
             authorUsername: publication.author,
@@ -602,10 +642,19 @@ class HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
     }
 
+    final volumeId = book['googleVolumeId'];
+    final matchingCatalogBooks = (widget.catalogBooks ?? const <Map<String, dynamic>>[])
+        .where((item) => volumeId is String && item['googleVolumeId'] == volumeId);
+    final favoriteId = matchingCatalogBooks.isNotEmpty
+        ? matchingCatalogBooks.first['id']
+        : book['id'];
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => HomeBookDetailScreen(
           book: book,
+          socialApi: widget.catalogRepository is ApiCatalogRepository
+              ? (widget.catalogRepository as ApiCatalogRepository).api
+              : null,
           initialProgress: widget.progresses[book['id']] ?? 0,
           readStatus: () => widget.statuses[book['id']],
           readProgress: () => widget.progresses[book['id']] ?? 0,
@@ -636,7 +685,10 @@ class HomeScreenState extends State<HomeScreen> {
           currentUsername: widget.currentUsername,
           initialReview: widget.reviews[book['id']],
           onReviewSaved: widget.onReviewSaved,
-          initiallyFavorite: widget.favoriteBookIds.contains(book['id']),
+          initiallyFavorite: widget.favoriteBookIds.contains(favoriteId),
+          onSetFavorite: widget.onSetFavoriteBook == null
+              ? null
+              : (favorite) => widget.onSetFavoriteBook!(book, favorite),
           onToggleFavorite: () {
             if (book['id'] is int) {
               widget.onToggleFavoriteBook(book['id'] as int);

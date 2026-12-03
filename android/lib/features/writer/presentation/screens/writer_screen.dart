@@ -1,3 +1,4 @@
+import '../../services/writer_api_repository.dart';
 import '../widgets/writer_cover.dart';
 import '../widgets/writer_header.dart';
 
@@ -134,6 +135,41 @@ class _WriterScreenState extends State<WriterScreen> {
     }
   }
 
+  Future<void> _refreshStories() async {
+    final request = ++_storiesRequest;
+
+    try {
+      final stories = widget.isGuest
+          ? <WriterStory>[]
+          : await _writerService.getStories();
+
+      if (!mounted || request != _storiesRequest) {
+        return;
+      }
+
+      setState(() {
+        _stories = stories;
+        _loadError = null;
+      });
+
+      widget.onStoriesChanged?.call(List<WriterStory>.unmodifiable(stories));
+    } catch (error) {
+      if (!mounted || request != _storiesRequest) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'No pudimos actualizar tus historias. ${writerError(error)}',
+            ),
+          ),
+        );
+    }
+  }
+
   List<WriterStory> get _filteredStories {
     switch (_selectedFilter) {
       case _StoryFilter.all:
@@ -183,6 +219,12 @@ class _WriterScreenState extends State<WriterScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PublishedStoryScreen(
+          socialApi: _writerService is ApiWriterRepository
+              ? (_writerService).api
+              : null,
+          socialExpectedUid: _writerService is ApiWriterRepository
+              ? (_writerService).ownerUid
+              : null,
           story: story,
           currentUsername: widget.currentUsername,
         ),
@@ -234,7 +276,7 @@ class _WriterScreenState extends State<WriterScreen> {
       backgroundColor: _backgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => _loadStories(notifyParent: true),
+          onRefresh: _refreshStories,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [

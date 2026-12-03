@@ -2,6 +2,7 @@
 package com.capitulo0.backend.user.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
+import com.capitulo0.backend.block.UserBlockPolicy;
 import com.capitulo0.backend.common.exception.ApiException;
 import com.capitulo0.backend.follow.entity.UserFollow.Status;
 import com.capitulo0.backend.follow.repository.UserFollowRepository;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PublicProfileService {
+    private final UserBlockPolicy blocks;
 
     private final CurrentUserService current;
     private final UserRepository users;
@@ -30,7 +32,8 @@ public class PublicProfileService {
             LibraryEntryRepository library,
             UserFollowRepository follows,
             ProfileAccessPolicy accessPolicy,
-            OrganizerVerificationRepository verifications
+            OrganizerVerificationRepository verifications,
+            UserBlockPolicy blocks
     ) {
         this.current = current;
         this.users = users;
@@ -38,6 +41,7 @@ public class PublicProfileService {
         this.follows = follows;
         this.accessPolicy = accessPolicy;
         this.verifications = verifications;
+        this.blocks = blocks;
     }
 
     @Transactional(readOnly = true)
@@ -47,6 +51,15 @@ public class PublicProfileService {
         User owner = users.findByUsername(username)
                 .orElseThrow(() -> ApiException.notFound("Usuario"));
 
+        Long viewerId = users.findByFirebaseUid(viewerUid).map(User::getId).orElse(null);
+        if (viewerId != null && blocks.hasBlockBetween(viewerId, owner.getId())) {
+            if (!blocks.blockedByViewer(viewerId, owner.getId())) {
+                throw ApiException.notFound("Usuario");
+            }
+            return new PublicProfileResponse(owner.getId(), owner.getDisplayName(), owner.getUsername(),
+                    null, owner.getAvatarUrl(), null, false, false, null, null, null, false, null, true);
+        }
+
         boolean canViewContent = accessPolicy.canViewContent(owner, viewerUid);
 
         Long followersCount = null;
@@ -54,15 +67,9 @@ public class PublicProfileService {
         Long booksCount = null;
 
         if (canViewContent) {
-            followersCount = follows.countByFollowingIdAndStatus(
-                    owner.getId(),
-                    Status.ACCEPTED
-            );
+            followersCount = follows.countVisibleFollowers(owner.getId(), Status.ACCEPTED, viewerId);
 
-            followingCount = follows.countByFollowerIdAndStatus(
-                    owner.getId(),
-                    Status.ACCEPTED
-            );
+            followingCount = follows.countVisibleFollowing(owner.getId(), Status.ACCEPTED, viewerId);
 
             booksCount = library.countByUserId(owner.getId());
         }
@@ -85,7 +92,8 @@ public class PublicProfileService {
                 followingCount,
                 booksCount,
                 verifiedOrganizer,
-                canViewContent ? com.capitulo0.backend.user.dto.ReadingMoodResponse.from(owner) : null
+                canViewContent ? com.capitulo0.backend.user.dto.ReadingMoodResponse.from(owner) : null,
+                false
         );
     }
 }

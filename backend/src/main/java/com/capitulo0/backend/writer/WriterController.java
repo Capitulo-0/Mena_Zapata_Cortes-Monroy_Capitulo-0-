@@ -19,7 +19,7 @@ public class WriterController {
  public void delete(@PathVariable String id,@RequestParam long revision){service.delete(current.require().getId(),id,revision);}
  @GetMapping("/api/writer/stories") public List<WriterService.PublicationSummary> community(){return service.community(current.require().getId());}
  // Community is authenticated; private modification endpoints remain owner scoped.
- @GetMapping("/api/writer/stories/{id}") public WriterDocument published(@PathVariable String id){current.require();return service.published(id);}
+ @GetMapping("/api/writer/stories/{id}") public WriterDocument published(@PathVariable String id){return service.published(id, current.require().getId());}
  @ExceptionHandler(OptimisticLockingFailureException.class) public ResponseEntity<java.util.Map<String,Object>> conflict(){
   return ResponseEntity.status(409).body(java.util.Map.of("status",409,"code","WRITER_CONFLICT","message","La historia cambio. Conserva tu texto y recarga."));
  }

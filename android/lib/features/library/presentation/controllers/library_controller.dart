@@ -139,6 +139,13 @@ class LibraryController extends ChangeNotifier {
     _catalog[entry.book.id] = entry.book;
   }
 
+  // Keep a catalogue reference without creating a personal library entry.
+  void rememberCatalogBook(LibraryBook book) {
+    _ensureAccount();
+    _catalog[book.id] = book;
+    _notify();
+  }
+
   Future<bool> addExternal(Future<Map<String,dynamic>> Function() resolve) => _mutate(() async {
     final data = await resolve();
     _ensureAccount();

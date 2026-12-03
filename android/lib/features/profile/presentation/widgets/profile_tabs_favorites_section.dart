@@ -25,7 +25,7 @@ extension _ProfileTabsFavoritesSection on _ProfileScreenState {
           return Padding(
             padding: const EdgeInsets.only(right: 12),
             child: InkWell(
-              onTap: () => _updateState(() => _selectedTab = tab['id']!),
+              onTap: () => _selectProfileTab(tab['id']!),
               child: Container(
                 padding: const EdgeInsets.only(bottom: 6),
                 decoration: BoxDecoration(
@@ -149,12 +149,15 @@ extension _ProfileTabsFavoritesSection on _ProfileScreenState {
     );
   }
 
-  void _openFavoriteCommunityStory(WriterStory story) {
+  Future<void> _openFavoriteCommunityStory(WriterStory story) async {
     if (widget.readOnly) return;
+    final visible = await _loadVisibleCommunityStory(story);
+    if (!mounted || visible == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PublishedStoryScreen(
-          story: story,
+          socialApi: widget.socialApi,
+          story: visible,
           currentUsername: widget.username,
           initiallyFavorite: true,
           onToggleFavorite: () {
