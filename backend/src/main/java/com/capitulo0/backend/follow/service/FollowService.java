@@ -23,7 +23,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Applies the follow/privacy rules using the authenticated Firebase identity. */
 @Service
 public class FollowService {
     private final UserBlockPolicy blocks;
@@ -47,7 +46,6 @@ public class FollowService {
         this.blocks = blocks;
     }
 
-    /** Public accounts accept instantly; private accounts receive a pending request. */
     @Transactional
     public UserFollow follow(String username) {
         User actor = currentUser.require();
@@ -76,7 +74,6 @@ public class FollowService {
         return relationship;
     }
 
-    /** Only the account receiving the request may approve it. */
     @Transactional
     public UserFollow accept(Long followId) {
         User owner = currentUser.require();
@@ -98,7 +95,6 @@ public class FollowService {
         return relationship;
     }
 
-    /** Discard a pending request without notifying the requester. */
     @Transactional
     public void reject(Long followId) {
         User owner = currentUser.require();
@@ -111,7 +107,6 @@ public class FollowService {
         follows.delete(relationship);
     }
 
-    /** Cancel a sent request or unfollow a reader; keep historical notifications. */
     @Transactional
     public void unfollow(String username) {
         User actor = currentUser.require();
@@ -126,11 +121,9 @@ public class FollowService {
             ).ifPresent(notifications::delete);
             notifications.flush();
         }
-        // The V9 foreign key uses ON DELETE SET NULL; historical events remain.
         follows.delete(relationship);
     }
 
-    /** Check a relationship without allowing the client to impersonate another follower. */
     @Transactional(readOnly = true)
     public Status status(String username) {
         User actor = currentUser.require();
@@ -141,7 +134,6 @@ public class FollowService {
                 .orElse(null);
     }
 
-    /** Only accepted relationships are visible in follower lists. */
     @Transactional(readOnly = true)
     public Page<FollowUser> followers(String username, Pageable pageable) {
         User viewer = currentUser.require();
@@ -153,7 +145,6 @@ public class FollowService {
         return mapUsers(page, UserFollow::getFollowerId);
     }
 
-    /** Only accepted relationships are visible in following lists. */
     @Transactional(readOnly = true)
     public Page<FollowUser> following(String username, Pageable pageable) {
         User viewer = currentUser.require();
@@ -165,7 +156,6 @@ public class FollowService {
         return mapUsers(page, UserFollow::getFollowingId);
     }
 
-    /** Counts include accepted relationships only, never pending requests. */
     @Transactional(readOnly = true)
     public FollowCounts counts(String username) {
         User viewer = currentUser.require();
@@ -177,7 +167,6 @@ public class FollowService {
         );
     }
 
-    /** Private lists are visible only to the owner or an accepted follower. */
     private void requireListAccess(User viewer, User profile) {
         blocks.requireInteraction(viewer.getId(), profile.getId());
         if (!Boolean.TRUE.equals(profile.getIsPrivate())
@@ -192,7 +181,6 @@ public class FollowService {
         }
     }
 
-    /** Resolve each account once per page, preserving follow ordering. */
     private Page<FollowUser> mapUsers(Page<UserFollow> page, Function<UserFollow, Long> idGetter) {
         var userIds = page.getContent().stream().map(idGetter).distinct().toList();
         Map<Long, User> byId = new HashMap<>();

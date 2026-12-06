@@ -42,8 +42,6 @@ class GutendexPerson {
   }
 }
 
-/// Only HTTPS resources on the two exact Project Gutenberg hosts are displayed.
-/// Never repairs, follows, or upgrades an untrusted URL.
 Uri? gutenbergResource(Object? value) {
   if (value is! String || value.contains(RegExp(r'[\x00-\x20\x7f\\]'))) {
     return null;

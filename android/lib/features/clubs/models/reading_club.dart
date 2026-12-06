@@ -19,7 +19,6 @@ class ReadingClub {
     this.status = 'ACTIVE',
   });
 
-  // Campos originales: se conservan para no romper Home y Perfil.
   final int id;
   final String name;
   final int members;
@@ -28,19 +27,16 @@ class ReadingClub {
   final String description;
   final String modality;
 
-  // Información real del backend.
   final int? organizerUserId;
   final String? organizerUsername;
   final String? meetingDate;
   final String? meetingTime;
   final String? meetingPlace;
 
-  // Redes sociales opcionales.
   final String? instagram;
   final String? facebook;
   final String? xHandle;
 
-  // Estado real de membresía y del club.
   final bool joined;
   final String status;
 

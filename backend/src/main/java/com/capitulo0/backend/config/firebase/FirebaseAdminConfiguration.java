@@ -22,7 +22,6 @@ public class FirebaseAdminConfiguration {
             throw new IllegalStateException("Firebase Auth emulator is not allowed in this backend");
         }
         String appName = "capitulo-0-backend-" + projectId;
-        // A named, process-wide app survives DevTools restarts without duplicate initialization.
         synchronized (FirebaseApp.class) {
             for (FirebaseApp app : FirebaseApp.getApps()) {
                 if (appName.equals(app.getName())) return app;

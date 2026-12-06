@@ -6,7 +6,6 @@ import com.capitulo0.backend.readingclub.dto.ReadingClubResponse;
 import com.capitulo0.backend.writer.WriterDocument;
 import java.util.List;
 
-/** Datos del propietario accesibles únicamente tras verificar su privacidad. */
 public record PublicProfileActivityResponse(
     int annualGoal,
     List<LibraryEntryResponse> library,

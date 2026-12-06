@@ -125,7 +125,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
         return;
       }
 
-      // Ante un error no mostramos una verificación sin confirmar.
       setState(() => _verifiedOrganizer = false);
     }
   }
@@ -443,7 +442,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
         setState(() => _writerStories = stories);
       }
     } catch (_) {
-      // Writer exposes retry/error state; never replace remote data with legacy drafts.
     }
   }
 
@@ -763,7 +761,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
     22: 100,
   };
 
-  // Compatibility only; reviews are persisted by SocialApiRepository.
   static const Map<int, BookReview> _bookReviews = {};
 
   final Set<int> _favoriteBookIds = <int>{};
@@ -815,7 +812,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
       });
       return true;
     } catch (_) {
-      // Keep existing stories if refreshing fails; never invent remote saves.
       return !mounted || request != _savedStoriesGeneration;
     }
   }
@@ -1215,7 +1211,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _saveBookReview(int bookId, BookReview review) {
-    // Legacy callback retained for constructor compatibility.
   }
 
   Future<bool> _setHomeFavorite(
@@ -1268,7 +1263,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
       if (id is! int || id <= 0) {
         throw const ApiFailure(400, 'Este libro no tiene un identificador válido.');
       }
-      // Persist only the favorite, never a personal library entry.
       await source.setMyFavoriteBook(id, favorite: favorite);
       if (!sameAccount()) return false;
       if (resolved != null && library != null) {
@@ -1693,7 +1687,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
       if (!mounted || generation != _blockVisibilityGeneration) return;
       setState(() => _visibleCommunityFavorites = publications.map((story) => story.id).toSet());
     } catch (_) {
-      // Do not show cached publications after a visibility change until confirmed.
     }
   }
 

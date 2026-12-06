@@ -257,7 +257,6 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
                           onTap: _ready
                               ? () {
                                   setState(() => _showIndex = false);
-                                  // epub.js restores its old CFI while resizing: navigate after that restoration.
                                   Future<void>.delayed(
                                     const Duration(milliseconds: 350),
                                     () {

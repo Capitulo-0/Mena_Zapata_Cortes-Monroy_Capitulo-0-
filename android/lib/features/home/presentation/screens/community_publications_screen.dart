@@ -86,7 +86,6 @@ class _CommunityPublicationsScreenState
   }
 
   void _openAuthor(WriterPublication publication) {
-    // El perfil pertenece a la pestaña principal, no al Navigator del catálogo.
     Navigator.of(context).pop();
     widget.onAuthorTap(publication);
   }

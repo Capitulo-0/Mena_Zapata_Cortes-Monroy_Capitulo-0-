@@ -23,7 +23,6 @@ class LocalTxtImporter {
   Future<ReaderSource?> select(TxtImportCancellation cancellation) async {
     LocalTxtFile? file;
     try {
-      // No await before the picker: browser file dialogs require a user gesture.
       file = await picker.pick();
       cancellation.check();
       if (file == null) return null;
@@ -54,7 +53,6 @@ class LocalTxtImporter {
         cancellation.check();
         exhausted = true;
       } finally {
-        // EOF already closes the stream; cancel only an interrupted read.
         if (!exhausted) await iterator.cancel();
       }
       if (bytes.length != file.size) {
@@ -62,14 +60,12 @@ class LocalTxtImporter {
       }
       final source = ReaderSource.utf8(bytes.takeBytes(),
         title: 'Archivo local · $name');
-      // Strict UTF-8, emptiness and the decoded-text limit are shared with 4.2A.
       return await source.validated(isCancelled: () => cancellation.isCancelled);
     } on ReaderCancelled {
       rethrow;
     } on ReaderFailure {
       rethrow;
     } catch (_) {
-      // Never expose an exception body: it can include a private path.
       throw const ReaderFailure('No se pudo leer el archivo local. Inténtalo nuevamente.');
     } finally {
       if (file != null) {

@@ -7,7 +7,6 @@ import 'home_recommendation_repository.dart';
 import 'recommendation_titles.dart';
 import 'spanish_recommendations.dart';
 
-/// Last resort from the reviewed, bundled collection. No fabricated Google IDs.
 class LocalRecommendationFallbackRepository
     implements HomeRecommendationRepository {
   LocalRecommendationFallbackRepository(

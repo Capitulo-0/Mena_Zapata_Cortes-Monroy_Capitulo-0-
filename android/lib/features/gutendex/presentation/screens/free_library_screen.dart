@@ -15,7 +15,6 @@ class FreeLibraryScreen extends StatefulWidget {
     this.works = freeWorks,
     this.source = const AssetReaderSource(),
   });
-  // Kept optional for compatibility with other catalog callers; no external UI action.
   final WidgetBuilder? onlineBuilder;
   final List<FreeWork> works;
   final AssetReaderSource source;
@@ -545,7 +544,6 @@ AppBar _appBar(BuildContext context, String title) => AppBar(
   ),
 );
 
-/// Compatibility wrapper used by the local catalogue and edition screen.
 class TypographicWorkCover extends StatelessWidget {
   const TypographicWorkCover({
     super.key,
@@ -590,7 +588,6 @@ class _FreeWorkDetailScreenState extends State<FreeWorkDetailScreen> {
         MaterialPageRoute(builder: (_) => TextReaderScreen(source: source)),
       );
     } on ReaderCancelled {
-      // Route was closed during preparation.
     } catch (error) {
       if (mounted) {
         setState(

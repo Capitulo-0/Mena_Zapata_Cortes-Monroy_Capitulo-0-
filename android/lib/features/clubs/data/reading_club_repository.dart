@@ -91,7 +91,6 @@ class ReadingClubRepository {
 
   final ApiClient api;
 
-  // Tres clubes más recientes para Home.
   Future<List<ReadingClub>> homeClubs() async {
     final result = await api.requestJson(
       'GET',
@@ -102,7 +101,6 @@ class ReadingClubRepository {
     return _parseClubs(result);
   }
 
-  // Listado paginado para "Ver todos".
   Future<ReadingClubPage> allClubs({int page = 0, int size = 12}) async {
     final result = await api.requestJson(
       'GET',
@@ -118,7 +116,6 @@ class ReadingClubRepository {
     return ReadingClubPage.fromJson(result);
   }
 
-  // Detalle público de un club.
   Future<ReadingClub> clubDetail(int clubId) async {
     final result = await api.requestJson(
       'GET',
@@ -129,28 +126,24 @@ class ReadingClubRepository {
     return _parseClub(result);
   }
 
-  // Clubes del usuario autenticado.
   Future<List<ReadingClub>> myClubs() async {
     final result = await api.requestJson('GET', '/api/clubs/mine');
 
     return _parseClubs(result);
   }
 
-  // Solo organizadores aprobados pueden crear clubes.
   Future<ReadingClub> createClub(CreateReadingClubForm form) async {
     final result = await api.request('POST', '/api/clubs', body: form.toJson());
 
     return ReadingClub.fromJson(result);
   }
 
-  // Unirse a un club.
   Future<ReadingClub> joinClub(int clubId) async {
     final result = await api.request('POST', '/api/clubs/$clubId/join');
 
     return ReadingClub.fromJson(result);
   }
 
-  // Abandonar un club.
   Future<ReadingClub> leaveClub(int clubId) async {
     final result = await api.request('DELETE', '/api/clubs/$clubId/membership');
 

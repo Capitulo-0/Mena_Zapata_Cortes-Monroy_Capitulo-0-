@@ -7,7 +7,6 @@ import 'package:xml/xml.dart';
 
 import '../models/imported_epub.dart';
 
-/// Validates the container BEFORE decompressing. No disk extraction or network.
 class EpubValidator {
   static const maxBytes = 20 * 1024 * 1024;
   static const maxExpanded = 80 * 1024 * 1024;
@@ -98,7 +97,6 @@ class EpubValidator {
 
   XmlDocument _xml(Uint8List data) {
     final text = utf8.decode(data);
-    // External entities/DTD are never resolved; reject declarations proactively.
     if (RegExp(
       r'<!\s*(DOCTYPE|ENTITY)|<\?(?!xml\s)',
       caseSensitive: false,
@@ -194,7 +192,6 @@ class EpubValidator {
   }
 
   void _safeCss(String text) {
-    // Reject CSS escapes/comments to prevent disguising active/remote URLs.
     if (text.contains('\\') ||
         text.contains('/*') ||
         RegExp(

@@ -1,4 +1,3 @@
-/// Recommendation-only identity. Never changes displayed bibliographic text or general search.
 class RecommendationTitles {
   static String key(String title) {
     var value = title.toLowerCase();
@@ -98,7 +97,6 @@ class RecommendationTitles {
     }
     final title = key(book['title']?.toString() ?? '');
     if (title.isNotEmpty) {
-      // Keep the conservative unique-title policy as well as title/author aliases.
       keys.add('title:$title');
       keys.add(
         'work:$title|${key((book['authorReal'] ?? book['author'])?.toString() ?? '')}',

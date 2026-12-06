@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../models/free_work.dart';
 
-/// Original vector compositions. No network, commercial covers or new raster assets.
 class FreeWorkCover extends StatelessWidget {
   const FreeWorkCover({super.key, required this.work});
   final FreeWork work;
@@ -224,7 +223,7 @@ class _LiteraryComposition extends CustomPainter {
         }
         canvas.drawCircle(center, r * .25, gold);
     }
-    // Original imprint derived from all ID bits: poems in one family remain distinguishable.
+  
     for (var i = 0; i < 16; i++) {
       final height = size.height * (.005 + .004 * ((seed >> (i * 2)) & 3));
       canvas.drawRect(

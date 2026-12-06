@@ -100,7 +100,6 @@ Set<ProfileGenre> normalizeProfileGenres(LibraryBook book) {
       genres.add(fullMatch);
       continue;
     }
-    // Match complete phrases before interpreting commas and hierarchy levels.
     for (final group in key.split(',')) {
       final phrase = group.trim();
       final groupMatch = _genresByKey[phrase];

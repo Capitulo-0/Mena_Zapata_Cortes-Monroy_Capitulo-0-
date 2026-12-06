@@ -18,7 +18,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static com.capitulo0.backend.recommendation.Recommendations.*;
 
-/** Official stateless Interactions REST API. Fixed origin, no redirects, bounded response. */
 @Component
 public class GeminiRecommendationClient implements Provider {
     private static final Logger log = LoggerFactory.getLogger(GeminiRecommendationClient.class);
@@ -41,7 +40,6 @@ public class GeminiRecommendationClient implements Provider {
             URI.create("https://generativelanguage.googleapis.com/v1beta/interactions"),
             Duration.ofSeconds(8), writerTimeout(writerTimeoutSeconds));
     }
-    // Package-private transport seam for loopback tests; production origin cannot be supplied by users.
     GeminiRecommendationClient(String key, String model, HttpClient http, URI endpoint, Duration timeout) {
         this(key, model, http, endpoint, timeout, timeout);
     }
@@ -62,7 +60,6 @@ public class GeminiRecommendationClient implements Provider {
         return Duration.ofSeconds(seconds);
     }
     @Override public boolean configured() { return key != null && !key.isBlank(); }
-    /** Metadata-only account/model check; never sends literary preferences or generates text. */
     @Override public synchronized boolean available() {
         if (!configured() || !model.matches("[a-zA-Z0-9._-]{1,80}")) return false;
         long now = System.currentTimeMillis();
@@ -84,7 +81,6 @@ public class GeminiRecommendationClient implements Provider {
             }
         } catch (InterruptedException e) { Thread.currentThread().interrupt();
         } catch (Exception ignored) {
-            // Do not log provider bodies, account information or keys.
         } finally {
             if (pending != null && !pending.isDone()) pending.cancel(true);
             availabilityExpires = System.currentTimeMillis() + (modelAvailable ? 300000 : 60000);
@@ -111,7 +107,6 @@ public class GeminiRecommendationClient implements Provider {
         return List.copyOf(result);
     }
 
-    /** Stateless structured generation. Instructions are separate from the caller's literary data. */
     public JsonNode generate(String instructions, Map<String, String> data, Map<String, Object> schema,
             int maxTokens, String thinkingLevel) {
         if (!configured()) throw new Unavailable("NOT_CONFIGURED");

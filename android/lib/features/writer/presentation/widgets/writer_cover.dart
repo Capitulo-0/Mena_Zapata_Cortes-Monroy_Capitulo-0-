@@ -17,7 +17,6 @@ class WriterCover extends StatelessWidget {
   final String title, storyId, author;
   final double width, height, radius;
 
-  /// Canonical IDs are preserved in storage; aliases are resolved only for display.
   static String? canonical(String? reference) {
     final value = reference?.trim();
     return switch (value?.toLowerCase()) {

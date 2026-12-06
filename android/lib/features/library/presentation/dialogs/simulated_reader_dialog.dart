@@ -5,7 +5,6 @@ import '../../models/library_book.dart';
 import '../../models/reading_record.dart';
 import '../screens/simulated_reader_screen.dart';
 
-/// Adaptador del punto de entrada anterior: ahora navega a una pantalla completa.
 Future<void> showSimulatedReader({
   required BuildContext context,
   required LibraryBook book,

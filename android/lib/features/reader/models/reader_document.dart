@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-/// A local input supplied by the caller. This class never fetches a URL.
 class ReaderSource {
   const ReaderSource.text(this.text, {this.title, this.author}) : bytes = null, _prepared = null;
 
@@ -13,7 +12,6 @@ class ReaderSource {
 
   final ReaderDocument? _prepared;
 
-  /// Validates once, then retains only prepared text blocks for the reader.
   Future<ReaderSource> validated({bool Function()? isCancelled}) async =>
     ReaderSource._validated(await prepare(isCancelled: isCancelled),
       title: title, author: author);
@@ -62,7 +60,6 @@ class ReaderSource {
     if (content.length > maxCodeUnits) {
       throw const ReaderFailure('El texto supera el límite de 2 millones de unidades de texto.');
     }
-    // Validate UTF-16 Strings as well as strict UTF-8 input, without replacing data.
     var nextYield = 0;
     for (var i = 0; i < content.length; i++) {
       final unit = content.codeUnitAt(i);
@@ -87,7 +84,6 @@ class ReaderSource {
       check();
       var end = math.min(start + 1200, content.length);
       if (end < content.length) {
-        // Prefer a whitespace boundary, preserving every original code unit.
         var boundary = end;
         while (boundary > end - 200 &&
             !whitespace.hasMatch(content[boundary - 1])) {
@@ -134,7 +130,6 @@ class ReaderBlock {
 class ReaderDocument {
   const ReaderDocument(this.blocks, this.length);
   final List<ReaderBlock> blocks;
-  /// UTF-16 offsets in the supplied, unmodified text; never editorial pages.
   final int length;
 }
 

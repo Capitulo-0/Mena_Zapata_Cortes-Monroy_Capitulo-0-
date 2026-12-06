@@ -22,8 +22,6 @@ class ImportedEpubSection extends StatefulWidget {
   final EpubStore? store;
   final EpubFileAccess files;
   final Widget Function(ValidatedEpub, EpubRepository, String)? readerBuilder;
-
-  /// Places the existing local actions/cards in Mi Biblioteca's main list.
   final Widget Function(
     List<ImportedEpub>,
     Widget Function(ImportedEpub),
@@ -31,9 +29,6 @@ class ImportedEpubSection extends StatefulWidget {
   )?
   libraryBuilder;
 
-  /// For LibraryScreen: exposes the existing import action to its options
-  /// menu without recreating the picker or changing the EPUB storage flow.
-  /// Other callers can keep using [libraryBuilder] unchanged.
   final Widget Function(
     List<ImportedEpub>,
     Widget Function(ImportedEpub),
@@ -136,7 +131,6 @@ class _ImportedEpubSectionState extends State<ImportedEpubSection> {
   }
 
   Future<void> _import({ImportedEpub? replace}) => _run((g, repository) async {
-    // Picker is invoked before the first await that could lose the user gesture.
     final source = await widget.files.pick();
     if (source == null || !mounted || !_current(g)) return;
     if (replace != null && replace.id != source.book.id) {
@@ -260,9 +254,6 @@ class _ImportedEpubSectionState extends State<ImportedEpubSection> {
           ),
       ],
     );
-    // The import button can live in LibraryScreen's options sheet, while
-    // progress/errors stay visible in the library body. The same _import()
-    // callback still performs picking, confirmation, validation and saving.
     final importFeedback = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

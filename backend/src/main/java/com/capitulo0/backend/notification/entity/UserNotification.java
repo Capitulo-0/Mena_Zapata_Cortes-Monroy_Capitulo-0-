@@ -12,13 +12,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 
-/**
- * Persisted notification belonging to exactly one recipient.
- *
- * Uses scalar foreign-key IDs to avoid loading other users' entities when
- * displaying the inbox. Authorization belongs in the service layer and must
- * resolve the recipient from the verified Firebase identity.
- */
 @Entity
 @Table(name = "user_notifications")
 public class UserNotification {
@@ -50,7 +43,6 @@ public class UserNotification {
     private Instant readAt;
 
     protected UserNotification() {
-        // Required by JPA.
     }
 
     public UserNotification(
@@ -84,7 +76,6 @@ public class UserNotification {
     public Instant getOccurredAt() { return occurredAt; }
     public Instant getReadAt() { return readAt; }
 
-    /** Preserve the original event; move its displayed date on authorization. */
     public void markAsNewFollower(Instant authorizedAt) {
         type = NotificationType.NEW_FOLLOWER;
         occurredAt = Objects.requireNonNull(authorizedAt, "authorizedAt");

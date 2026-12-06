@@ -154,7 +154,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final repository = SocialApiRepository(api, expectedUid: uid);
     final entries = await repository.listOwnBookReviews();
     if (api.auth.currentUser?.uid != uid) throw ApiFailure.forStatus(401);
-    // Do not associate anonymous or private reviews with the profile.
     return entries
         .where((entry) => entry.review.visibility == ReviewVisibility.public)
         .toList(growable: false);

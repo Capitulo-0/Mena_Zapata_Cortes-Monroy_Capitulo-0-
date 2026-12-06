@@ -2,7 +2,6 @@ import '../models/gutendex_models.dart';
 
 typedef GutendexPageKey = ({String query, GutendexLanguage language, Uri? page});
 
-/// Public metadata only. Owned by one catalog controller, never persisted.
 class GutendexPageCache {
   GutendexPageCache({
     this.ttl = const Duration(minutes: 3),
@@ -33,7 +32,7 @@ class GutendexPageCache {
     _expire();
     final entry = _entries.remove(key);
     if (entry == null) return null;
-    _entries[key] = entry; // Least recently used eviction, without extending TTL.
+    _entries[key] = entry; 
     return entry.page;
   }
 

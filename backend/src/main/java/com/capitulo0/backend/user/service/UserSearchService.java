@@ -28,8 +28,6 @@ public class UserSearchService {
 
     @Transactional(readOnly = true)
     public List<UserSearchResponse> search(String query) {
-
-        // Solo usuarios autenticados pueden buscar perfiles.
         String uid = current.requireIdentity().uid();
         Long viewer = users.findByFirebaseUid(uid).map(com.capitulo0.backend.user.entity.User::getId).orElse(null);
 
@@ -39,7 +37,6 @@ public class UserSearchService {
 
         String normalized = query.trim();
 
-        // Permitir búsquedas con @username.
         if (normalized.startsWith("@")) {
             normalized = normalized.substring(1).trim();
         }
@@ -50,8 +47,7 @@ public class UserSearchService {
         }
 
         normalized = normalized.toLowerCase(Locale.ROOT);
-
-        // Escapar caracteres especiales de SQL LIKE.
+        
         String escaped = normalized
             .replace("!", "!!")
             .replace("%", "!%")

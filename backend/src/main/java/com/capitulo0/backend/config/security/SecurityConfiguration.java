@@ -16,7 +16,6 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
-    // Prevent Boot's generated password/UserDetailsService; Bearer verification is the only mechanism.
     @Bean public AuthenticationManager authenticationManager() {
         return authentication -> { throw new ProviderNotFoundException("Only verified Firebase identity is supported"); };
     }

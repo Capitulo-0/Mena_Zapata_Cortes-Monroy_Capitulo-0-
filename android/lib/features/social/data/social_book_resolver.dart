@@ -2,7 +2,6 @@ import '../../../core/network/api_client.dart';
 import '../../library/models/library_book.dart';
 import 'social_api_repository.dart';
 
-/// Resolves catalogue identity without adding anything to the user's library.
 class SocialBookResolver {
   SocialBookResolver(this.api, {required this.expectedUid}) {
     if (expectedUid.isEmpty) {
