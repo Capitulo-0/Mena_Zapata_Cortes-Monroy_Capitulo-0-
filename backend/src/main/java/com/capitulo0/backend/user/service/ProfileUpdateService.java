@@ -30,14 +30,11 @@ public class ProfileUpdateService {
         );
     }
     public UserResponse update(UpdateProfileRequest request) {
-        // Obtener la identidad verificada mediante Firebase.
         String firebaseUid = current.requireIdentity().uid();
         try {
             return transaction.execute(status -> {
-                // Buscar exclusivamente al usuario autenticado.
                 User user = users.findByFirebaseUid(firebaseUid)
                     .orElseThrow(() -> ApiException.notFound("Usuario"));
-                // Actualizar nombre visible.
                 if (request.displayName() != null) {
                     String name = request.displayName().strip();
                     if (name.isEmpty()) {
@@ -47,7 +44,6 @@ public class ProfileUpdateService {
                     }
                     user.setDisplayName(name);
                 }
-                // Actualizar username.
                 if (request.username() != null) {
                     String username = request.username();
                     if (!username.equals(user.getUsername())) {
@@ -57,28 +53,19 @@ public class ProfileUpdateService {
                         user.setUsername(username);
                     }
                 }
-                // Actualizar biografía.
                 if (request.biography() != null) {
                     user.setBiography(request.biography().strip());
                 }
-                // Actualizar meta anual.
                 if (request.annualReadingGoal() != null) {
                     user.setAnnualReadingGoal(
                         request.annualReadingGoal()
                     );
                 }
-                // Guardar y forzar la escritura en la BD.
                 return UserMapper.toResponse(
                     users.saveAndFlush(user)
                 );
             });
         } catch (DataIntegrityViolationException exception) {
-            // La restricción UNIQUE de PostgreSQL sigue
-            // protegiendo contra cambios simultáneos.
-            //
-            // Por ahora dejamos el conflicto como genérico.
-            // Más adelante distinguiremos el índice concreto
-            // si necesitamos mensajes específicos.
             throw ApiException.conflict(
                 "No se pudieron guardar los cambios. " +
                 "Comprueba que los datos no estén en uso."

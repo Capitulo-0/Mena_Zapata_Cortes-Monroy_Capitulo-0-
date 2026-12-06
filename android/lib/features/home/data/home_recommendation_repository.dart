@@ -26,7 +26,6 @@ abstract interface class HomeRecommendationRepository {
   Future<HomeRecommendations> enrich(String candidateSetId);
 }
 
-/// Uses the existing authenticated transport and Google Books presentation contract.
 class ApiHomeRecommendationRepository implements HomeRecommendationRepository {
   ApiHomeRecommendationRepository(this.api, this.accountScope);
   final ApiClient api;
@@ -85,7 +84,6 @@ class ApiHomeRecommendationRepository implements HomeRecommendationRepository {
   );
 }
 
-/// Guest/offline test-shell exploration never claims to know personal preferences.
 class ExplorationRecommendationRepository
     implements HomeRecommendationRepository {
   ExplorationRecommendationRepository(this.catalog, this.accountScope);

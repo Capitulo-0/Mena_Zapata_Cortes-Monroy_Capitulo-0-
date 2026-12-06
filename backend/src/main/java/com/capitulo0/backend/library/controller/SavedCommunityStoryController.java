@@ -28,7 +28,6 @@ public class SavedCommunityStoryController {
     public List<WriterService.PublicationSummary> list() {
         Long userId = current.require().getId();
         Set<String> ids = saved.findByUserId(userId).stream().map(SavedCommunityStory::getStoryKey).collect(Collectors.toSet());
-        // Only return currently published stories; withdrawn publications must not be readable.
         return writer.community(userId).stream().filter(p -> ids.contains(p.id())).toList();
     }
 

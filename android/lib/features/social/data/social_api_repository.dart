@@ -4,7 +4,6 @@ import '../models/social_rating_summary.dart';
 import '../models/social_review.dart';
 import '../models/own_book_review_entry.dart';
 
-/// A book, a published story, or a chapter of a published story.
 class SocialTarget {
   const SocialTarget._(this.bookId, this.storyKey, this.chapterId);
 
@@ -50,8 +49,6 @@ class SocialTarget {
   }
 }
 
-/// Uses the existing HTTP client and is scoped to one authenticated account.
-/// Recreate this repository whenever the signed-in account changes.
 class SocialApiRepository {
   SocialApiRepository(this.api, {required this.expectedUid}) {
     if (expectedUid.isEmpty) throw ArgumentError('Se requiere una sesión.');
@@ -163,9 +160,6 @@ class SocialApiRepository {
   Future<SocialRatingSummary> ratingSummary(SocialTarget target) async =>
       _object(await _request('GET', '${target._reviews}/summary'),
           SocialRatingSummary.fromJson);
-
-  /// The API uses 404 both for an absent review and an absent target.
-  /// Check the target using ratingSummary before interpreting null as no review.
   Future<List<OwnBookReviewEntry>> listOwnBookReviews() async => _list(
     await _request('GET', '/api/me/book-reviews'),
     OwnBookReviewEntry.fromJson,

@@ -1,4 +1,3 @@
-
 package com.capitulo0.backend.user.service;
 
 import com.capitulo0.backend.auth.service.CurrentUserService;
@@ -27,17 +26,12 @@ public class ProfilePrivacyService {
 
     @Transactional
     public UserResponse update(UpdatePrivacyRequest request) {
-        // Identificar al usuario autenticado mediante Firebase.
         String firebaseUid = current.requireIdentity().uid();
 
-        // Buscar exclusivamente la cuenta del usuario autenticado.
         User user = users.findByFirebaseUid(firebaseUid)
             .orElseThrow(() -> ApiException.notFound("Usuario"));
-
-        // Cambiar únicamente la configuración de privacidad.
         user.setIsPrivate(request.isPrivate());
 
-        // Persistir el cambio y devolver los datos actualizados.
         return UserMapper.toResponse(users.saveAndFlush(user));
     }
 }

@@ -45,7 +45,6 @@ public class RecommendationService {
     private synchronized State state(Long uid) {
         State existing = sessions.get(uid);
         if (existing != null) return existing;
-        // Keep rate counters for at least one minute even when candidate sets expire.
         if (sessions.size() >= 128) {
             var iterator = sessions.entrySet().iterator();
             while (iterator.hasNext()) {
@@ -107,7 +106,6 @@ public class RecommendationService {
                 } catch(RuntimeException error) { stats.failures++; consecutiveFailures++; failure=error; }
                 items=rank(pool,profile,stats,discoveryIds,rotation);
                 if(stats.requests==1) { stats.initialEligible=items.size(); stats.initialReceived=stats.received; }
-                // Cover the initial strongest signals before stopping; expand only on a real shortage.
                 if(stats.requests>=initialCount && items.size()>=TARGET) break;
                 if(consecutiveFailures>=3) break;
             }
@@ -299,7 +297,6 @@ public class RecommendationService {
         synchronized (state) {
             if (state.normal == null || !Objects.equals(state.normal.candidateSetId(), candidateSetId)
                     || !Objects.equals(state.fingerprint, fingerprint) || clock.millis() >= state.expires) {
-                // No provider call for stale, foreign, expired or fabricated candidate sets.
                 throw ApiException.conflict("Actualiza las recomendaciones antes de solicitar Gemini.");
             }
             if (state.ai != null) return state.ai;
@@ -423,7 +420,6 @@ public class RecommendationService {
         else if (genres.size() > 1) queries.add(new String[]{"subject:" + quoted(genres.get(1)), "all"});
         else if (genres.isEmpty() && authors.size() > 2) queries.add(new String[]{quoted(authors.get(2)), "author"});
         if (queries.isEmpty()) queries.add(new String[]{"subject:fiction", "all"});
-        // With authors only, use up to three independent verified preferences.
         if (genres.isEmpty() && authors.size() > 2 && queries.size() < 3)
             queries.add(new String[]{quoted(authors.get(2)), "author"});
         return queries;
@@ -432,7 +428,6 @@ public class RecommendationService {
         return safe(book.authors()).stream().map(RecommendationService::norm).filter(v -> !v.isEmpty())
             .sorted().findFirst().orElse("unknown:" + book.volumeId());
     }
-    // Only explicit series/part metadata; never guess a saga from a shared title word.
     private static String seriesKey(GoogleBook book) {
         String text = norm(book.title() + " " + Objects.toString(book.subtitle(), ""));
         var series = java.util.regex.Pattern.compile("(?:saga|serie|series) (.+?)(?: (?:libro|book|tomo|volumen|volume|parte) [0-9]+|$)")
@@ -535,7 +530,6 @@ public class RecommendationService {
     }
     private static String workTitle(String title) {
         String value = Objects.toString(title, "");
-        // Strip named editorial/format suffixes only; retain subtitles and numbered parts otherwise.
         for (int pass = 0; pass < 4; pass++) {
             String previous = value;
         value = value.replaceAll("(?iu)\\s*[\\(\\[]\\s*(?:edici[oó]n|edicion|edition|illustrated|ilustrad[oa]|spanish edition|english edition|tapa blanda|tapa dura|ebook|e-book)\\b[^\\)\\]]*[\\)\\]]\\s*$", "");
@@ -575,7 +569,6 @@ public class RecommendationService {
             if (!norm(a).isEmpty()) ids.add("work:" + workTitle(b.title()) + "|" + norm(a));
         return ids;
     }
-    // Reject malformed ISBNs; canonicalize valid ISBN-10 to ISBN-13 for identity matching.
     static String isbn(String value) {
         if (value == null) return null;
         String s = value.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);

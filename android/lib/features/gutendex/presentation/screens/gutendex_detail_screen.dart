@@ -82,7 +82,6 @@ class _GutendexDetailScreenState extends State<GutendexDetailScreen> {
           builder: (_) => TextReaderScreen(source: source)));
       }
     } on ReaderCancelled {
-      // The detail route or its book changed while the native picker was open.
     } catch (error) {
       if (mounted && !cancellation.isCancelled && _txtCancellation == cancellation) {
         setState(() => _txtError = error is ReaderFailure
@@ -129,7 +128,6 @@ class _GutendexDetailScreenState extends State<GutendexDetailScreen> {
     }
   }
 
-  // An incomplete refresh must not erase metadata already received for this ID.
   GutendexBook _merge(GutendexBook? previous, GutendexBook current) {
     if (previous == null || previous.id != current.id) return current;
     return GutendexBook(

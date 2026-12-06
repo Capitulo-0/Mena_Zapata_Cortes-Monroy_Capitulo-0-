@@ -1,4 +1,3 @@
-
 package com.capitulo0.backend.readingclub.service;
 
 import com.capitulo0.backend.auth.model.AuthenticatedFirebaseUser;
@@ -49,10 +48,6 @@ public class ReadingClubService {
         this.memberships = memberships;
         this.users = users;
     }
-
-    // =====================================================
-    // CREAR CLUB - SOLO ORGANIZADORES VERIFICADOS
-    // =====================================================
 
     @Transactional
     public ReadingClubResponse create(
@@ -182,10 +177,6 @@ public class ReadingClubService {
         );
     }
 
-    // =====================================================
-    // HOME - MOSTRAR MAXIMO 3 CLUBES ACTIVOS
-    // =====================================================
-
     @Transactional(readOnly = true)
     public List<ReadingClubResponse> homeClubs() {
         Long viewerId = optionalViewerId();
@@ -205,10 +196,6 @@ public class ReadingClubService {
                 .map(club -> toResponse(club, viewerId))
                 .toList();
     }
-
-    // =====================================================
-    // VER TODOS - LISTADO PAGINADO DE CLUBES ACTIVOS
-    // =====================================================
 
     @Transactional(readOnly = true)
     public Page<ReadingClubResponse> allClubs(
@@ -242,10 +229,6 @@ public class ReadingClubService {
                 .map(club -> toResponse(club, viewerId));
     }
 
-    // =====================================================
-    // DETALLE PUBLICO DE UN CLUB
-    // =====================================================
-
     @Transactional(readOnly = true)
     public ReadingClubResponse clubDetail(Long clubId) {
         if (clubId == null || clubId <= 0) {
@@ -265,10 +248,6 @@ public class ReadingClubService {
 
         return toResponse(club, optionalViewerId());
     }
-
-    // =====================================================
-    // UNIRSE A UN CLUB - MEMBRESIA PERSISTENTE
-    // =====================================================
 
     @Transactional
     public ReadingClubResponse joinClub(Long clubId) {
@@ -295,10 +274,6 @@ public class ReadingClubService {
         return toResponse(club, user.getId());
     }
 
-    // =====================================================
-    // ABANDONAR CLUB - ELIMINAR MEMBRESIA PERSONAL
-    // =====================================================
-
     @Transactional
     public ReadingClubResponse leaveClub(Long clubId) {
         User user = current.require();
@@ -322,10 +297,6 @@ public class ReadingClubService {
         return toResponse(club, user.getId());
     }
 
-    // =====================================================
-    // VALIDAR QUE EL CLUB EXISTA Y ESTE ACTIVO
-    // =====================================================
-
     private ReadingClub requireActiveClub(Long clubId) {
         if (clubId == null || clubId <= 0) {
             throw ApiException.invalid(
@@ -345,11 +316,6 @@ public class ReadingClubService {
         return club;
     }
 
-
-    // =====================================================
-    // MIS CLUBES - MEMBRESIAS DEL USUARIO AUTENTICADO
-    // =====================================================
-
     @Transactional(readOnly = true)
     public List<ReadingClubResponse> myClubs() {
         Long userId = current.require().getId();
@@ -367,12 +333,6 @@ public class ReadingClubService {
                 .toList();
     }
 
-
-
-    // =====================================================
-    // IDENTIDAD OPCIONAL - INVITADOS Y AUTENTICADOS
-    // =====================================================
-
     private Long optionalViewerId() {
         var authentication = SecurityContextHolder
                 .getContext()
@@ -389,10 +349,6 @@ public class ReadingClubService {
                 .map(User::getId)
                 .orElse(null);
     }
-
-    // =====================================================
-    // CONVERTIR ENTIDAD A RESPUESTA PARA FLUTTER
-    // =====================================================
 
     private ReadingClubResponse toResponse(
             ReadingClub club,
@@ -432,10 +388,6 @@ public class ReadingClubService {
                 club.getStatus()
         );
     }
-
-    // =====================================================
-    // VALIDACIONES Y NORMALIZACION DE CAMPOS
-    // =====================================================
 
     private static String required(
             String value,

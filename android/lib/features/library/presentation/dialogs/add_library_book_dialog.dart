@@ -58,7 +58,6 @@ class _AddLibraryBookDialogState extends State<_AddLibraryBookDialog> {
       return;
     }
     setState(() => busy = false);
-    // Keep catalog retry separate from catalog creation to avoid a duplicate POST.
     if (manual) setState(() => manual = false);
   }
 

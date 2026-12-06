@@ -9,7 +9,7 @@ public record AuthenticatedFirebaseUser(String uid, String email, String display
             throw new IllegalArgumentException("Invalid verified identity");
         }
     }
-    // Existing callers without the claim never implicitly assert a verified email.
+        
     public AuthenticatedFirebaseUser(String uid, String email, String displayName) {
         this(uid, email, displayName, false);
     }

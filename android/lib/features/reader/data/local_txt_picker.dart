@@ -7,7 +7,6 @@ abstract interface class LocalTxtPicker {
   Future<LocalTxtFile?> pick();
 }
 
-/// Metadata and a one-shot local stream; never an upload or a remote URL.
 class LocalTxtFile {
   const LocalTxtFile({
     required this.name, required this.size, required this.openRead,
@@ -21,7 +20,6 @@ class LocalTxtFile {
 
 class SystemLocalTxtPicker implements LocalTxtPicker {
   const SystemLocalTxtPicker();
-  // Held until the stream is consumed and the plugin's temporary copy is released.
   static bool _busy = false;
 
   static Future<void> _release() async {
@@ -41,7 +39,6 @@ class SystemLocalTxtPicker implements LocalTxtPicker {
     if (_busy) throw const ReaderFailure('Ya hay una selección de archivo en curso.');
     _busy = true;
     try {
-      // Version 11.0.2 API; keeps the web user gesture and avoids eager byte loading.
       final result = await FilePicker.pickFiles(
         type: FileType.custom, allowedExtensions: ['txt'],
         allowMultiple: false, withData: false, withReadStream: true,

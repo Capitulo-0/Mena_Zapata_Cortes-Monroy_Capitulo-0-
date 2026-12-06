@@ -1,7 +1,7 @@
 package com.capitulo0.backend.integration.googlebooks;
 import java.util.Locale;
 import java.util.regex.Pattern;
-/** Conservative recommendation eligibility; never translates or invents titles. */
+
 public final class SpanishBooks {
  private SpanishBooks() {}
  public static boolean declaresSpanish(GoogleBook book) {

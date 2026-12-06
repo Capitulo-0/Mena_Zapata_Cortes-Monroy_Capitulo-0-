@@ -57,9 +57,6 @@ public class WriterService {
    if(!"draft".equals(d.status()))throw ApiException.invalid("Crea primero un borrador");
    row=new WriterStoryEntity();row.storyKey=id;row.ownerId=owner;row.createdAt=Instant.now();
   }
-  // Store the entire chapter set in the same transaction as metadata. Revision
-  // checks prevent a stale editor from silently deleting chapters saved elsewhere.
-  // Published edits are live: reject incomplete content and normalize every flag.
   boolean published="published".equals(d.status());
   if(published) requireComplete(d);
   return persist(row,d.state(d.status(),chapterState(d,published),row.createdAt,Instant.now(),row.revision));
@@ -81,7 +78,6 @@ public class WriterService {
  public record PublicationSummary(String id,String title,String synopsis,String genre,String coverPath,
   String authorName,String authorUsername,Instant updatedAt,int chapterCount){}
  @Transactional(readOnly=true) public List<PublicationSummary> community(Long reader){
-  // Payload is an aggregate TEXT in V10. Filter on the server; never return private documents.
   var blocked = blocks.counterparts(reader);
   var published=stories.findAllByOrderByUpdatedAtDesc().stream()
    .filter(row -> !blocked.contains(row.ownerId))

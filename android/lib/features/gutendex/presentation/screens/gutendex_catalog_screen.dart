@@ -12,7 +12,6 @@ import '../widgets/gutendex_cover.dart';
 import 'gutendex_detail_screen.dart';
 import 'free_library_screen.dart';
 
-/// Standalone module entry point. Main navigation is intentionally unchanged.
 class GutendexCatalogScreen extends StatefulWidget {
   const GutendexCatalogScreen({
     super.key,

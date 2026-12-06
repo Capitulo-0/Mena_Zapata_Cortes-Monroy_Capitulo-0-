@@ -26,7 +26,6 @@ public class HealthController {
                 return ResponseEntity.ok(new HealthResponse("UP", "capitulo-0-backend", "UP"));
             }
         } catch (SQLException ignored) {
-            // Never expose connection URLs, credentials or internal exception messages.
         }
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(new HealthResponse("DOWN", "capitulo-0-backend", "DOWN"));

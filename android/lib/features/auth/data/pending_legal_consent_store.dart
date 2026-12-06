@@ -1,7 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Solo guarda la decisión afirmativa del usuario durante la verificación
-/// de Firebase. La aprobación definitiva la registra el backend en Neon.
 class PendingLegalConsentStore {
   static const version = '2026-11-20';
   static String _key(String uid) => 'pending_legal_consent_$uid';

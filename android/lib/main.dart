@@ -13,7 +13,6 @@ import 'features/auth/presentation/controllers/session_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    // Web requires explicit options; native platforms retain their existing resources.
     final options = FirebaseWebConfiguration.optionsForPlatform(isWeb: kIsWeb);
     await Firebase.initializeApp(options: options);
     final auth = FirebaseAuthRepository();

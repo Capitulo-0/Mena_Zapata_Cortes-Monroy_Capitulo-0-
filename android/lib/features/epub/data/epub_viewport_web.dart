@@ -1,7 +1,5 @@
 import 'package:web/web.dart' as web;
 
-/// Narrow compatibility adapter for the viewer's example-page 800px minimum.
-/// Touches only its same-origin host document, never book scripts or app styles.
 void fitEpubViewport() {
   final frames = web.document.querySelectorAll('iframe');
   for (var i = 0; i < frames.length; i++) {

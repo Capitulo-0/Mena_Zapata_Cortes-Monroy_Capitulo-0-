@@ -28,7 +28,6 @@ public class FirebaseAdminTokenVerifier implements FirebaseTokenVerifier {
         try {
             firebaseAuth = auth.getObject();
         } catch (BeansException | IllegalStateException ex) {
-            // Never expose ADC paths, credential contents or SDK exception messages.
             throw new AuthenticationServiceException("Identity service unavailable");
         }
         try {

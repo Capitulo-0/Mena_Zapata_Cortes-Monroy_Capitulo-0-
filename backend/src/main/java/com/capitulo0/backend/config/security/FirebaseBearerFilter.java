@@ -16,7 +16,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-// Instantiated only inside SecurityFilterChain: never registered as a servlet filter bean.
 public class FirebaseBearerFilter extends OncePerRequestFilter {
     private static final Pattern BEARER = Pattern.compile("(?i:Bearer) ([A-Za-z0-9._~+/-]+=*)");
     private final FirebaseTokenVerifier verifier;

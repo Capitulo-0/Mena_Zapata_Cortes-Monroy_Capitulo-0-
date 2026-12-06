@@ -2,7 +2,6 @@ import 'package:flutter/painting.dart';
 
 import '../models/reader_document.dart';
 
-/// Measured in short batches so a single huge Text widget is never laid out.
 class ReaderLayout {
   ReaderLayout._(this.document, this.width, this.style, this.scaler,
     this.direction, this.heights, this.tops);
@@ -73,7 +72,6 @@ class ReaderLayout {
     final local = painter.getOffsetForCaret(TextPosition(
       offset: (position - block.start).clamp(0, block.text.length)), Rect.zero);
     painter.dispose();
-    // Font leading may put the caret above the first line of its block.
     return tops[index] + local.dy.clamp(0, heights[index] - 16);
   }
 }

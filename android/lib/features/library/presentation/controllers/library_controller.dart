@@ -139,7 +139,6 @@ class LibraryController extends ChangeNotifier {
     _catalog[entry.book.id] = entry.book;
   }
 
-  // Keep a catalogue reference without creating a personal library entry.
   void rememberCatalogBook(LibraryBook book) {
     _ensureAccount();
     _catalog[book.id] = book;
@@ -252,7 +251,6 @@ class LibraryController extends ChangeNotifier {
         _store(await repository.add(created!.id));
       },
       retry: () async {
-        // Do not repeat catalog POST after an ambiguous network failure.
         if (created == null) return load();
         return add(created!.id);
       },

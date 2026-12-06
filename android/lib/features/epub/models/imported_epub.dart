@@ -15,7 +15,6 @@ class EpubTocItem {
       EpubTocItem(value['title'] as String, value['href'] as String);
 }
 
-/// A local edition, never a Google Books volume or a server LibraryEntry.
 class ImportedEpub {
   const ImportedEpub({
     required this.id,

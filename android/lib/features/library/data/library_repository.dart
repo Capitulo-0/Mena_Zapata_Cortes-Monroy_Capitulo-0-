@@ -90,7 +90,6 @@ class ApiLibraryRepository implements LibraryRepository {
       );
     } on ApiFailure catch (failure) {
       if (failure.statusCode != 409) rethrow;
-      // A previous timed-out POST may already have succeeded. Confirm via own library.
       final found = (await list()).where((entry) => entry.book.id == bookId);
       if (found.isNotEmpty) return found.first;
       throw const ApiFailure(

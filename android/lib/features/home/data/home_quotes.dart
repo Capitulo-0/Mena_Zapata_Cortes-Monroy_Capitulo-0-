@@ -1,4 +1,3 @@
-/// Citas editoriales estáticas de Capítulo 0. No son libros del catálogo.
 class HomeQuotes {
   static const List<Map<String, String>> quotes = [
     {

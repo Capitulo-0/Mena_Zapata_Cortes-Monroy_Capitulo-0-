@@ -91,7 +91,6 @@ class NativeEpubStore implements EpubStore {
 
   @override
   Future<void> remove(String owner, String id) async {
-    // Remove availability first; if metadata deletion fails the UI marks it missing.
     final file = await _file(owner, id, 'epub');
     if (await file.exists()) await file.delete();
     final meta = await _file(owner, id, 'json');

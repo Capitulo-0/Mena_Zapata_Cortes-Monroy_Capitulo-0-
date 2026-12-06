@@ -5,10 +5,6 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/follow_repository.dart';
 
-/// Pantalla de seguidores y seguidos de un lector.
-///
-/// No modifica relaciones de seguimiento. El callback permite que MainShell
-/// abra el perfil seleccionado utilizando su navegación existente.
 class FollowListsScreen extends StatefulWidget {
   const FollowListsScreen({
     super.key,
