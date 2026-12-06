@@ -3,8 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Los textos se versionan junto al consentimiento enviado a Neon.
-/// Revisión legal y datos de contacto del responsable pendientes antes de publicar.
 enum LegalDocument { terms, privacy }
 
 class AuthLegalConsentCheckbox extends StatelessWidget {

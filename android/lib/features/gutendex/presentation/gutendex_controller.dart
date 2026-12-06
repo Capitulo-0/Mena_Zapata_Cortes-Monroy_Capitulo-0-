@@ -36,7 +36,6 @@ class GutendexController extends ChangeNotifier {
   bool fromSessionCache = false;
   bool fromSavedCatalog = false;
 
-  /// Invalidates pending results immediately, before the UI debounce expires.
   void prepare({String? query, GutendexLanguage? language}) {
     if (_closed) return;
     final nextQuery = (query ?? this.query).trim();
@@ -91,8 +90,7 @@ class GutendexController extends ChangeNotifier {
       notifyListeners();
       return Future<void>.value();
     }
-    // A first-page refresh invalidates pending additional pages of this query.
-    // Their callers still settle, but their generations cannot change the UI.
+
     _pending.removeWhere(
       (page, _) =>
           page.query == key.query &&
@@ -155,7 +153,6 @@ class GutendexController extends ChangeNotifier {
       }
       final page = await _request(key);
       if (_closed || generation != _generation) return;
-      // Never combine cached additional pages with a newly fetched first page.
       _cache.invalidate(key.query, key.language);
       _cache.put(key, page);
       _applyFirst(page);

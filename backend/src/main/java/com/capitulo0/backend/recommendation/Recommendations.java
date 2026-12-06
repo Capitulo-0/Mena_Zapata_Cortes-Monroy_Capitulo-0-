@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import com.capitulo0.backend.integration.googlebooks.GoogleBook;
 
-/** Public bibliographic data only. No account identifiers are sent to the provider. */
 public final class Recommendations {
     private Recommendations() {}
     public record Item(GoogleBook book, String reason, List<String> reasonCodes) {}

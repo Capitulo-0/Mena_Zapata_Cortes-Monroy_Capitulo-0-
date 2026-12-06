@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Follow actions are always performed as the authenticated Firebase user. */
 @RestController
 @RequestMapping("/api/follows")
 public class FollowController {
@@ -27,28 +26,24 @@ public class FollowController {
         this.follows = follows;
     }
 
-    /** Follow a public reader or send a request to a private reader. */
     @PostMapping("/{username}")
     @ResponseStatus(HttpStatus.CREATED)
     public FollowResponse follow(@PathVariable String username) {
         return FollowResponse.from(follows.follow(username));
     }
 
-    /** Cancel your pending request or stop following another reader. */
     @DeleteMapping("/{username}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unfollow(@PathVariable String username) {
         follows.unfollow(username);
     }
 
-    /** Returns null status when there is no relationship. */
     @GetMapping("/{username}/status")
     public FollowStatusResponse status(@PathVariable String username) {
         UserFollow.Status value = follows.status(username);
         return new FollowStatusResponse(value == null ? null : value.name());
     }
 
-    /** Accepted followers, with private-profile access enforced by the service. */
     @GetMapping("/{username}/followers")
     public Page<FollowService.FollowUser> followers(
             @PathVariable String username,
@@ -57,7 +52,6 @@ public class FollowController {
         return follows.followers(username, pageable);
     }
 
-    /** Accepted accounts followed by this reader. */
     @GetMapping("/{username}/following")
     public Page<FollowService.FollowUser> following(
             @PathVariable String username,
@@ -66,19 +60,16 @@ public class FollowController {
         return follows.following(username, pageable);
     }
 
-    /** Real counts, excluding pending follow requests. */
     @GetMapping("/{username}/counts")
     public FollowService.FollowCounts counts(@PathVariable String username) {
         return follows.counts(username);
     }
 
-    /** Only the recipient of a pending request can authorize it. */
     @PatchMapping("/requests/{followId}/accept")
     public FollowResponse accept(@PathVariable Long followId) {
         return FollowResponse.from(follows.accept(followId));
     }
 
-    /** Only the recipient of a pending request can discard it. */
     @DeleteMapping("/requests/{followId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reject(@PathVariable Long followId) {

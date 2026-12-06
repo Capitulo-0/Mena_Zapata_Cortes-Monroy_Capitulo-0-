@@ -26,7 +26,6 @@ public class ProfileAccessPolicy {
         if (viewer.map(user -> blocks.hasBlockBetween(user.getId(), profileOwner.getId())).orElse(false)) {
             return false;
         }
-        // Los perfiles públicos son visibles para cualquier visitante autenticado.
         if (!Boolean.TRUE.equals(profileOwner.getIsPrivate())) {
             return true;
         }
@@ -34,13 +33,11 @@ public class ProfileAccessPolicy {
         if (viewerFirebaseUid == null || viewerFirebaseUid.isBlank()) {
             return false;
         }
-
-        // El propietario conserva siempre acceso a su contenido.
+        
         if (viewerFirebaseUid.equals(profileOwner.getFirebaseUid())) {
             return true;
         }
 
-        // Las solicitudes pendientes NO conceden acceso al perfil privado.
         return viewer.flatMap(account -> follows.findByFollowerIdAndFollowingId(
                         account.getId(), profileOwner.getId()))
                 .map(relationship -> relationship.getStatus() == Status.ACCEPTED)

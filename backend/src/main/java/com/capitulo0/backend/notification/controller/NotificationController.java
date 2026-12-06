@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** REST API for the authenticated reader's notification inbox. */
 @RestController
 @RequestMapping("/api/notifications")
 public class NotificationController {
@@ -23,7 +22,6 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
-    /** Most recent notifications first, scoped to the verified Firebase user. */
     @GetMapping
     public Page<NotificationResponse> inbox(
             @PageableDefault(size = 20) Pageable pageable
@@ -31,13 +29,11 @@ public class NotificationController {
         return notifications.inbox(pageable);
     }
 
-    /** Number of notifications that have not been marked as read. */
     @GetMapping("/unread-count")
     public Map<String, Long> unreadCount() {
         return Map.of("count", notifications.unreadCount());
     }
 
-    /** Mark one of the authenticated user's notifications as read. */
     @PatchMapping("/{id}/read")
     public NotificationResponse markRead(@PathVariable("id") Long id) {
         return notifications.markRead(id);

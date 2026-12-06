@@ -10,12 +10,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-/**
- * Persistence operations for the in-app notification inbox.
- *
- * All inbox reads must be scoped to the authenticated recipient's user ID,
- * obtained in the service from CurrentUserService.require().getId().
- */
 @Repository
 public interface UserNotificationRepository extends JpaRepository<UserNotification, Long> {
 

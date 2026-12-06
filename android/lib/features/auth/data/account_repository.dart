@@ -100,7 +100,6 @@ class ApiAccountRepository implements AccountRepository {
     try {
       final updated = DomainUser.fromJson(response);
 
-      // El backend debe confirmar el estado solicitado.
       if (updated.isPrivate != isPrivate) {
         throw const FormatException('Privacy state mismatch');
       }

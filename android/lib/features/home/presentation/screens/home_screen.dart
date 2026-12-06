@@ -42,7 +42,6 @@ import '../../../writer/services/writer_repository.dart';
 import '../../../writer/presentation/screens/published_story_screen.dart';
 import 'community_publications_screen.dart';
 
-// Valor seguro para pruebas o consumidores que todavía no usan historias guardadas.
 Future<bool> _defaultSaveCommunityStory(WriterPublication story) async => false;
 
 class HomeScreen extends StatefulWidget {
@@ -289,7 +288,6 @@ class HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // Colores adaptativos al tema global.
   Color get _background => AppColors.backgroundOf(context);
   Color get _surface => AppColors.surfaceOf(context);
   Color get _surfaceSoft => AppColors.surfaceSoftOf(context);
@@ -298,8 +296,6 @@ class HomeScreenState extends State<HomeScreen> {
   Color get _textSecondary => AppColors.textSecondaryOf(context);
   Color get _gold => AppColors.goldOf(context);
   Color get _accent => AppColors.accentOf(context);
-
-  // Colores de contenido sobre fondos oscuros, burdeos o dorados.
   Color get _onAccent => AppColors.isDark(context)
       ? AppColors.darkTextPrimary
       : AppColors.background;
@@ -557,7 +553,6 @@ class HomeScreenState extends State<HomeScreen> {
     if (repository == null || _openingPublication != null) return;
     setState(() => _openingPublication = publication.id);
     try {
-      // Volvemos al servidor: una historia retirada no abre desde el catálogo.
       final story = await repository.readPublication(publication.id);
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -616,7 +611,6 @@ class HomeScreenState extends State<HomeScreen> {
         final detail = await widget.catalogRepository!.detail(
           book['googleVolumeId'] as String,
         );
-        // Keep an existing internal identity; fetching metadata must never import.
         final matches = (widget.catalogBooks ?? <Map<String, dynamic>>[]).where(
           (saved) => saved['googleVolumeId'] == book['googleVolumeId'],
         );
@@ -1135,7 +1129,6 @@ class HomeScreenState extends State<HomeScreen> {
     return Divider(height: 1, color: _gold.withValues(alpha: 0.14));
   }
 
-  // El panel consulta páginas independientes de los tres clubes de Inicio.
   void _showAllClubs() {
     final repository = widget.readingClubRepository;
     if (repository == null) {
@@ -1151,7 +1144,6 @@ class HomeScreenState extends State<HomeScreen> {
     StateSetter? refreshSheet;
     BuildContext? modalContext;
 
-    // Compatibilidad con las distintas envolturas de páginas del repositorio.
     List<ReadingClub> pageClubs(dynamic page) {
       dynamic entries;
       try {
@@ -1181,7 +1173,6 @@ class HomeScreenState extends State<HomeScreen> {
         loading = true;
         loadError = null;
       });
-      // La primera petición se dispara después de construir el panel.
       loading = true;
       loadError = null;
       try {
@@ -1198,8 +1189,7 @@ class HomeScreenState extends State<HomeScreen> {
             }
           }
           nextPage++;
-          // Una página corta indica el final. Una última página llena
-          // podrá confirmar el final con la siguiente petición.
+  
           hasMore = received.length == 12;
           loading = false;
         });

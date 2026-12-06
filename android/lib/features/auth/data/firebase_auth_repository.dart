@@ -129,7 +129,6 @@ class FirebaseAuthRepository implements AuthRepository {
       _guard(() async => _auth.currentUser?.getIdToken(forceRefresh));
   @override
   Future<void> signOut() => _guard(() async {
-    // Google cleanup is best effort; it must never prevent Firebase signOut.
     if (!kIsWeb && _googleInitialization != null) {
       try {
         await GoogleSignIn.instance.signOut();

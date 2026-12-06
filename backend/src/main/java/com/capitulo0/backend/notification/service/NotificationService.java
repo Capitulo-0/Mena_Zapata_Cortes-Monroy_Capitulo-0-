@@ -21,7 +21,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Operations on the authenticated user's in-app notification inbox. */
 @Service
 public class NotificationService {
     private static final List<NotificationType> SOCIAL_TYPES = List.of(
@@ -44,14 +43,11 @@ public class NotificationService {
         this.users = users;
     }
 
-    /** The recipient is always obtained from the verified Firebase identity. */
     @Transactional(readOnly = true)
     public Page<NotificationResponse> inbox(Pageable pageable) {
         Long recipientId = current.require().getId();
         Page<UserNotification> page = notifications
                 .visibleInbox(recipientId, SOCIAL_TYPES, pageable);
-
-        // Load all actors of this page at once instead of querying once per notification.
         Set<Long> actorIds = page.getContent().stream()
                 .map(UserNotification::getActorId)
                 .collect(Collectors.toSet());
@@ -66,7 +62,6 @@ public class NotificationService {
         return notifications.countVisibleUnread(current.require().getId(), SOCIAL_TYPES);
     }
 
-    /** Idempotent: marking an already read notification does not change its original read date. */
     @Transactional
     public NotificationResponse markRead(Long notificationId) {
         Long recipientId = current.require().getId();

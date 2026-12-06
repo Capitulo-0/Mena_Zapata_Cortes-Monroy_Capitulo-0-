@@ -136,14 +136,12 @@ class SessionController extends ChangeNotifier {
         try {
           await pendingLegalConsents.remove(identity.uid);
         } catch (_) {
-          // La cuenta ya existe; no bloquear el ingreso por limpieza local.
         }
       }
       if (pendingUsername != null) {
         try {
           await pendingUsernames.remove(identity.uid);
         } catch (_) {
-          // No impedir el acceso si falla la limpieza local.
         }
       }
     } on ApiFailure catch (failure) {

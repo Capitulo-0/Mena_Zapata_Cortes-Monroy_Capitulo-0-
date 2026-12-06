@@ -19,7 +19,6 @@ abstract interface class GutendexRepository {
   Future<GutendexBook> detail(int id);
 }
 
-/// Public metadata only. No Firebase token, app API client, or database access.
 class HttpGutendexRepository implements GutendexRepository {
   HttpGutendexRepository({http.Client? client,
     this.timeout = const Duration(seconds: 15)}) : _client = client ?? http.Client();

@@ -1,6 +1,5 @@
 part 'prepared_free_works.dart';
 
-/// An independently identified edition; never assumes identity with a Gutendex ID.
 class FreeWork {
   const FreeWork({
     required this.id,

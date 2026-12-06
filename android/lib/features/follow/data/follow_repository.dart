@@ -1,6 +1,5 @@
 import '../../../core/network/api_client.dart';
 
-/// Estados exactos que devuelve FollowController de Spring Boot.
 enum FollowStatus {
   pending('PENDING'),
   accepted('ACCEPTED');
@@ -16,7 +15,6 @@ enum FollowStatus {
   }
 }
 
-/// Relación devuelta al seguir a alguien o aprobar una solicitud.
 class FollowRelationship {
   const FollowRelationship({
     required this.id,
@@ -61,7 +59,6 @@ class FollowRelationship {
   }
 }
 
-/// Datos públicos mínimos de un lector en las listas sociales.
 class FollowReader {
   const FollowReader({
     required this.id,
@@ -97,7 +94,6 @@ class FollowReader {
   }
 }
 
-/// Página del resultado de Spring Data (`Page<FollowUser>`).
 class FollowReaderPage {
   const FollowReaderPage({
     required this.readers,
@@ -145,7 +141,6 @@ class FollowReaderPage {
   }
 }
 
-/// Contadores de relaciones ACCEPTED, nunca de solicitudes pendientes.
 class FollowCounts {
   const FollowCounts({
     required this.followersCount,
@@ -169,40 +164,31 @@ class FollowCounts {
 }
 
 abstract interface class FollowRepository {
-  /// Seguidores aceptados visibles para el usuario autenticado.
   Future<FollowReaderPage> getFollowers(
     String username, {
     int page = 0,
     int size = 20,
   });
 
-  /// Cuentas seguidas, excluyendo solicitudes pendientes.
   Future<FollowReaderPage> getFollowing(
     String username, {
     int page = 0,
     int size = 20,
   });
 
-  /// Contadores visibles conforme a la política de privacidad del backend.
   Future<FollowCounts> getCounts(String username);
 
-  /// Devuelve null si el usuario autenticado no sigue a ese perfil.
   Future<FollowStatus?> getStatus(String username);
 
-  /// En cuentas públicas devuelve ACCEPTED; en privadas, PENDING.
   Future<FollowRelationship> follow(String username);
 
-  /// Cancela una solicitud propia o deja de seguir a un perfil.
   Future<void> unfollow(String username);
 
-  /// Solo el destinatario de la solicitud puede autorizarla.
   Future<FollowRelationship> acceptRequest(int followId);
 
-  /// Solo el destinatario puede descartar una solicitud pendiente.
   Future<void> rejectRequest(int followId);
 }
 
-/// Todas las peticiones usan el token Firebase incorporado por ApiClient.
 class ApiFollowRepository implements FollowRepository {
   const ApiFollowRepository(this.api);
 
@@ -331,7 +317,6 @@ class ApiFollowRepository implements FollowRepository {
   @override
   Future<void> unfollow(String username) async {
     await api.requestJson('DELETE', _profilePath(username));
-    // Spring Boot responde 204 No Content.
   }
 
   @override
@@ -346,6 +331,5 @@ class ApiFollowRepository implements FollowRepository {
   @override
   Future<void> rejectRequest(int followId) async {
     await api.requestJson('DELETE', _requestPath(followId));
-    // Spring Boot responde 204 No Content.
   }
 }

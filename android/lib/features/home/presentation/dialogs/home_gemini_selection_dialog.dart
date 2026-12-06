@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../home_recommendation_controller.dart';
 
-/// A selection workflow, not a conversational assistant. Opening it never calls a provider.
 class HomeGeminiSelectionDialog extends StatelessWidget {
   const HomeGeminiSelectionDialog({
     super.key,

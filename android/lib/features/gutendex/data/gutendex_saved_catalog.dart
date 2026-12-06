@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/gutendex_models.dart';
 
-/// Bounded public first-page metadata, never reader content or account data.
 class GutendexSavedCatalog {
   GutendexSavedCatalog({DateTime Function()? now}) : _now = now ?? DateTime.now;
   static const storageKey = 'gutendex.public_catalog.v1';

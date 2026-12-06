@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../models/writer_story.dart';
 import '../../services/writer_local_service.dart';
 
-/// Read-only access. Never deletes, uploads or claims legacy documents.
 class WriterLegacyScreen extends StatefulWidget {
   const WriterLegacyScreen({super.key, this.ownerUid});
   final String? ownerUid;
@@ -16,7 +15,7 @@ class _WriterLegacyScreenState extends State<WriterLegacyScreen> {
   Future<List<WriterStory>> _load() async {
     final uid = widget.ownerUid;
     if (uid == null) {
-      return []; // Unscoped legacy data has no provable account owner.
+      return [];
     }
     return WriterLocalService(scope: uid).getStories();
   }

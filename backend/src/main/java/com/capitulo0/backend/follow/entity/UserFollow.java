@@ -12,7 +12,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 
-/** A directional follow relationship between two users. */
 @Entity
 @Table(name = "user_follows")
 public class UserFollow {
@@ -43,7 +42,6 @@ public class UserFollow {
     private Instant acceptedAt;
 
     protected UserFollow() {
-        // Required by JPA.
     }
 
     private UserFollow(Long followerId, Long followingId, Status status) {

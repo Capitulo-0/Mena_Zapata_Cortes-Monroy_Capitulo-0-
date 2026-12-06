@@ -1,4 +1,3 @@
-
 package com.capitulo0.backend.verification.controller;
 
 import com.capitulo0.backend.verification.dto.CreateVerificationRequest;

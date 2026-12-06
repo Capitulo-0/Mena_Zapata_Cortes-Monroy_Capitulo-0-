@@ -16,7 +16,6 @@ public class UserBlockPolicy {
         this.users = users;
     }
 
-    // Called inside write transactions to serialize block and follow mutations.
     public void lockPair(Long first, Long second) {
         users.lockPair(first, second);
     }

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import '../../reader/models/reader_document.dart';
 import '../models/free_work.dart';
 
-/// Only bundled, explicitly approved work assets; no URL fetch or persistence.
 class AssetReaderSource {
   const AssetReaderSource({this.bundle});
   final AssetBundle? bundle;

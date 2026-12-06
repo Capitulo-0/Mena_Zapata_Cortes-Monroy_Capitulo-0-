@@ -8,7 +8,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../models/reader_document.dart';
 import '../reader_layout.dart';
 
-/// Local, route-scoped reader. No network, account state or library writes.
 class TextReaderScreen extends StatefulWidget {
   const TextReaderScreen({super.key, required this.source});
   final ReaderSource source;
@@ -191,7 +190,6 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                 final request = (width: width, size: _fontSize, scale: scale, direction: direction);
                 if (_requested != request) {
                   _requested = request;
-                  // Invalidate pending work immediately; preparation starts after this build.
                   _layoutGeneration++;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted && _requested == request && _document != null) {

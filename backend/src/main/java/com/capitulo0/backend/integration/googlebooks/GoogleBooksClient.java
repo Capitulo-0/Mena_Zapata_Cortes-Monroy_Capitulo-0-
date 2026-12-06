@@ -37,7 +37,6 @@ public class GoogleBooksClient {
     private final Map<String,Cached> cache=new LinkedHashMap<>();
     private long budgetWindow=0;
     private int budgetUsed=0;
-    // Small bounded process-local cache and request budget; no bulk catalog persistence.
     private static final ThreadLocal<Long> recommendationDeadline = new ThreadLocal<>();
     public static <T> T withinRecommendationDeadline(long deadline, java.util.function.Supplier<T> action) {
         Long previous = recommendationDeadline.get();

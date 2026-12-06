@@ -1283,7 +1283,6 @@ class _HomeBookDetailScreenState extends State<HomeBookDetailScreen> {
     ),
   );
 
-  // Visual conventions reused from the original report and review editors.
   Widget _socialDialog(BuildContext dialogContext, {required String title, required Widget content, required List<Widget> actions}) {
     return SafeArea(
       child: AnimatedPadding(

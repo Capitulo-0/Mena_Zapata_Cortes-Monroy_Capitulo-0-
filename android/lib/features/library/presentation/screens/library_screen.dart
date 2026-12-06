@@ -333,8 +333,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // Reserve space for floating navigation, transient feedback and the
-            // system inset so the last card's actions remain reachable.
             padding: EdgeInsets.fromLTRB(
               16,
               14,
@@ -785,8 +783,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _showLibraryOptions(VoidCallback? onImport) async {
-    // Import EPUB was previously available to guests as a local operation.
-    // Keep it available here; account-specific actions remain guarded.
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -853,8 +849,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           ? null
                           : () {
                               Navigator.of(sheetContext).pop();
-                              // Run the existing EPUB import action; keep the picker,
-                              // validations and local-only storage unchanged.
                               onImport();
                             },
                     ),

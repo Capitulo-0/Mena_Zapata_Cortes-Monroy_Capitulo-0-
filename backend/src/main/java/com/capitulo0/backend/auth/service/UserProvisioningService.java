@@ -53,8 +53,6 @@ public class UserProvisioningService {
         );
     }
 
-    // Firebase proporciona la identidad autenticada.
-    // El username se elige durante el registro inicial.
     public UserResponse provision(
         AuthenticatedFirebaseUser identity,
         String username,
@@ -64,16 +62,12 @@ public class UserProvisioningService {
         String privacyVersion
     ) {
 
-        // Las cuentas existentes nunca se modifican
-        // automáticamente durante la provisión.
         var existing = users.findByFirebaseUid(identity.uid());
 
         if (existing.isPresent()) {
             return UserMapper.toResponse(existing.get());
         }
 
-        // Solo se exige a cuentas que aún no existen en nuestra base de datos.
-        // No atribuir consentimiento a cuentas antiguas ni autocompletarlo.
         if (!Boolean.TRUE.equals(termsAccepted) ||
             !Boolean.TRUE.equals(privacyAccepted) ||
             !LEGAL_VERSION.equals(termsVersion) ||
@@ -85,7 +79,6 @@ public class UserProvisioningService {
             );
         }
 
-        // Validar formato del username.
         if (username != null &&
             !USERNAME_PATTERN.matcher(username).matches()) {
 
@@ -96,7 +89,6 @@ public class UserProvisioningService {
             );
         }
 
-        // Exigir un correo verificado de Firebase.
         if (identity.email() == null || !identity.emailVerified()) {
 
             throw ApiException.invalid(
@@ -120,23 +112,15 @@ public class UserProvisioningService {
 
             return transaction.execute(status -> {
 
-                // Segunda comprobación por Firebase UID.
                 var found = users.findByFirebaseUid(identity.uid());
 
                 if (found.isPresent()) {
                     return UserMapper.toResponse(found.get());
                 }
 
-                // Toda cuenta nueva debe tener username.
                 if (username == null) {
                     throw ApiException.usernameRequired();
                 }
-
-                // No se hacen comprobaciones previas de
-                // disponibilidad de email o username.
-                //
-                // Los índices UNIQUE de la base de datos
-                // resolverán las inserciones concurrentes.
 
                 User user = User.create();
 
@@ -167,17 +151,7 @@ public class UserProvisioningService {
 
         } catch (DataIntegrityViolationException conflict) {
 
-            // La transacción de inserción ya terminó
-            // con rollback.
-            //
-            // Consultar en una transacción nueva para
-            // recuperar el registro ganador.
-
             return transaction.execute(status -> {
-
-                // Prioridad: recuperar el mismo Firebase UID.
-                // Esto mantiene la idempotencia incluso
-                // cuando llegan solicitudes simultáneas.
 
                 var found = users.findByFirebaseUid(identity.uid());
 
@@ -185,17 +159,11 @@ public class UserProvisioningService {
                     return UserMapper.toResponse(found.get());
                 }
 
-                // Si el UID no existe, comprobar si el
-                // username pertenece a otra cuenta.
-
                 if (username != null &&
                     users.existsByUsername(username)) {
 
                     throw ApiException.usernameConflict();
                 }
-
-                // Si no fue un conflicto de UID ni username,
-                // conservar la protección del correo.
 
                 throw emailConflict();
             });
