@@ -57,14 +57,24 @@ class ApiClient {
   final bool _allowHttp;
 
   Uri _uri(String path, [Map<String, String>? queryParameters]) {
-    final base = Uri.tryParse(baseUrl);
+    final useSameOrigin = kIsWeb && baseUrl == 'same-origin';
+
+    final base = useSameOrigin
+        ? Uri.tryParse(Uri.base.origin)
+        : Uri.tryParse(baseUrl);
+
+    final allowLocalWebHttp = useSameOrigin &&
+        base != null &&
+        const {'localhost', '127.0.0.1', '::1'}.contains(base.host);
 
     if (base == null ||
         base.host.isEmpty ||
         base.userInfo.isNotEmpty ||
         base.hasQuery ||
         base.hasFragment ||
-        (base.scheme != 'https' && !(_allowHttp && base.scheme == 'http'))) {
+        (base.scheme != 'https' &&
+            !((_allowHttp || allowLocalWebHttp) &&
+                base.scheme == 'http'))) {
       throw const ApiFailure(
         0,
         'Falta una API_BASE_URL válida sin credenciales. '

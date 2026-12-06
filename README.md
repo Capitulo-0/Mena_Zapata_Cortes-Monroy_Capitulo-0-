@@ -1,171 +1,309 @@
 # Capítulo 0 — Plataforma Integral para Lectores y Autores Independientes
 
-Proyecto desarrollado como parte del proceso de titulación de la carrera de **Ingeniería en Informática**.
+Proyecto desarrollado como parte del proceso de titulación de **Ingeniería en Informática**.
 
-**Capítulo 0** es una aplicación multiplataforma orientada a lectores y autores independientes, desarrollada principalmente con **Flutter y Dart**, con una arquitectura cliente-servidor respaldada por **Spring Boot** y **PostgreSQL**.
+**Capítulo 0** es una aplicación multiplataforma que reúne lectura, escritura y comunidad en un mismo ecosistema digital. Está desarrollada con Flutter y Dart, una API REST en Java y Spring Boot y una base de datos PostgreSQL alojada en Neon.
 
-La plataforma busca centralizar distintas experiencias relacionadas con la lectura, la escritura y la interacción entre usuarios dentro de un mismo ecosistema digital.
+## 1. Funcionalidades principales
 
-## Principales áreas de la plataforma
+| Módulo | Funcionalidades |
+|---|---|
+| Autenticación | Registro, inicio de sesión con correo o Google, recuperación de contraseña, verificación de correo y modo invitado. |
+| Catálogo y biblioteca | Búsqueda de libros, estados de lectura (por leer, leyendo y leído), formato, página actual, favoritos, listas personales, obras guardadas y meta anual. |
+| Perfil y comunidad | Perfiles públicos y privados, edición de perfil, seguidores, seguidos, solicitudes de seguimiento, estado lector, estadísticas de géneros y bloqueo de usuarios. |
+| Interacción social | Reseñas públicas, privadas o anónimas, calificaciones, comentarios, respuestas, likes y reportes. |
+| Escritura y autopublicación | Creación, edición y publicación de obras y capítulos, comunidad de autores independientes, dictado por voz y asistencia literaria contextual con Gemini. |
+| Lectura digital | Importación y lectura local de TXT y EPUB, validación de EPUB y catálogo de obras gratuitas. |
+| Clubes de lectura | Creación e inscripción en clubes presenciales u online, programación de reuniones y verificación de organizadores. |
+| Mapas | Geolocalización y búsqueda de espacios físicos de lectura. |
+| Escáner ISBN | Lectura de códigos EAN-13 con prefijos ISBN 978 y 979 y consulta del libro asociado. |
+| Recomendaciones | Sugerencias personalizadas a partir de la biblioteca y las preferencias del usuario, con apoyo opcional de Gemini. |
+| Notificaciones | Notificaciones internas almacenadas en el sistema; no incluye notificaciones push. |
 
-Capítulo 0 integra funcionalidades asociadas a:
+El sistema de recomendaciones combina búsqueda de candidatos, filtrado, puntuación, deduplicación y diversidad de resultados. No depende exclusivamente de Gemini y busca evitar recomendaciones repetidas de distintas ediciones de una misma obra.
 
-- Catalogación y búsqueda de libros.
-- Biblioteca personal.
-- Estados de lectura.
-- Favoritos y listas personales.
-- Seguimiento entre usuarios.
-- Perfiles públicos y privados.
-- Bloqueo de usuarios.
-- Reseñas, calificaciones, comentarios y respuestas.
-- Autopublicación de obras independientes.
-- Lectura de archivos TXT y EPUB.
-- Acceso a obras gratuitas.
-- Clubes de lectura.
-- Puntos de lectura georreferenciados.
-- Recomendaciones personalizadas.
-- Asistencia mediante inteligencia artificial.
-- Escaneo de ISBN.
-- Notificaciones internas.
-- Gestión de verificación de organizadores.
+## 2. Tecnologías y herramientas
 
----
+| Área | Tecnologías |
+|---|---|
+| Frontend | Flutter, Dart, Material Design. |
+| Backend | Java 25, Spring Boot, Maven, Spring Security, Spring Data JPA, Hibernate, HikariCP. |
+| Base de datos | PostgreSQL, Neon, Flyway. |
+| Autenticación | Firebase Authentication, Firebase Admin SDK, JWT. |
+| Infraestructura | Docker, Docker Compose, Nginx, Cloudflare Tunnel y Bash. |
+| Pruebas | Flutter Test, JUnit, Mockito, MockMvc, H2 y Postman. |
+| Desarrollo y gestión | Git, GitHub, GitHub Projects, Trello, Visual Studio Code, Android Studio, Figma y Discord. |
 
-# Tecnologías
+### Servicios e integraciones
 
-## Frontend
+| Servicio o componente | Uso |
+|---|---|
+| Google Books API | Búsqueda y obtención de información bibliográfica y metadatos. |
+| Gemini API | Recomendaciones, descubrimiento de libros, asistencia literaria y apoyo a la escritura. |
+| Geoapify | Consulta de puntos de interés relacionados con la lectura. |
+| flutter_map / OpenStreetMap / CARTO | Visualización cartográfica. |
+| Geolocator | Ubicación del usuario con los permisos correspondientes. |
+| mobile_scanner | Escaneo de códigos ISBN. |
+| Gutendex | Metadatos de obras gratuitas. |
+| EPUB / TXT | Importación, lectura y almacenamiento local según plataforma. |
+| Speech to Text | Dictado por voz para herramientas de escritura. |
 
-- Flutter
-- Dart
-- Material Design
+## 3. Arquitectura
 
-La aplicación utiliza Flutter como framework principal para la construcción de la interfaz y Dart como lenguaje de programación.
+La solución utiliza una arquitectura cliente-servidor. Flutter se comunica con Spring Boot mediante una API REST (HTTP/JSON), mientras que PostgreSQL gestiona la persistencia de datos.
 
-## Backend
+```text
+Flutter / Dart (Web y Android)
+          │
+          │ HTTP / JSON
+          ▼
+API REST — Java / Spring Boot
+          │
+          ├── Controller
+          ├── Service
+          ├── Repository
+          ├── Entity / Model
+          ├── DTO / Mapper
+          └── Security
+          │
+          ▼
+Spring Data JPA / Hibernate
+          │
+          ▼
+PostgreSQL — Neon
+```
 
-- Java 25
-- Spring Boot
-- Maven
-- Spring Security
-- Spring Data JPA / Hibernate
-- HikariCP
+| Capa | Responsabilidad |
+|---|---|
+| Controller | Recibir solicitudes HTTP y exponer endpoints REST. |
+| Service | Aplicar lógica de negocio, validaciones y reglas de autorización. |
+| Repository | Gestionar el acceso y la persistencia de datos. |
+| Entity / Model | Representar las entidades persistidas y los modelos del dominio. |
+| DTO / Mapper | Definir contratos de entrada y salida y transformar datos entre capas. |
+| Security | Validar la identidad y proteger las operaciones del sistema. |
 
-El backend implementa la lógica de negocio, seguridad, validaciones, acceso a datos e integración con servicios externos.
+### Arquitectura de despliegue con Docker
 
-## Base de datos
+Docker Compose administra tres servicios: el backend Spring Boot, el frontend Flutter Web servido por Nginx y Cloudflared para el acceso público.
 
-- PostgreSQL
-- Neon
-- Flyway
+```text
+Navegador web / celular
+          │ HTTPS
+          ▼
+Cloudflare (Quick Tunnel)
+          │
+┌─────────┼──────────── Red Docker: capitulo0_default ──────┐
+│         ▼                                                 │
+│    cloudflared                                            │
+│         │ HTTP → frontend:80                             │
+│         ▼                                                 │
+│    frontend — Nginx + Flutter Web                         │
+│         │ /api/* → backend:8080                          │
+│         ▼                                                 │
+│    backend — Spring Boot                                 │
+└─────────┼─────────────────────────────────────────────────┘
+          │
+          ▼
+PostgreSQL (Neon) y servicios externos
+```
 
-PostgreSQL se utiliza como sistema gestor de base de datos relacional.
+Firebase Authentication y las demás integraciones mantienen su funcionamiento según el componente que las utiliza. Neon y Firebase son servicios externos: no se ejecutan dentro de Docker.
 
-Neon permite disponer de una instancia PostgreSQL alojada externamente.
+Nginx sirve los archivos de Flutter Web, resuelve rutas de la SPA y actúa como proxy inverso para `/api/`. El frontend utiliza `API_BASE_URL=same-origin`, por lo que las solicitudes a la API usan el mismo origen que la aplicación. Esto evita recompilar Flutter o modificar CORS por cada nuevo dominio del túnel.
 
-Flyway se utiliza para versionar y aplicar las migraciones del esquema de base de datos.
+## 4. Base de datos, autenticación y seguridad
 
-Actualmente el proyecto dispone de migraciones versionadas desde **V1 hasta V19**.
+El esquema PostgreSQL se administra mediante Flyway, con migraciones versionadas desde **V1 hasta V19** según el estado documentado del proyecto. Las principales estructuras corresponden a usuarios, libros, biblioteca, seguidores, notificaciones, obras independientes, roles, solicitudes de verificación, clubes, membresías, favoritos, obras guardadas, comentarios, respuestas, likes, reportes, reseñas y bloqueos.
 
-## Autenticación y seguridad
+El esquema físico puede diferir del modelo conceptual inicial debido a decisiones de implementación. Los archivos TXT y EPUB importados pueden mantenerse localmente sin almacenarse necesariamente en PostgreSQL.
 
-- Firebase Authentication
-- Firebase Admin SDK
-- JWT
-- Spring Security
+### Flujo de autenticación
 
-Firebase Authentication gestiona la identidad del usuario y genera los tokens de autenticación.
+1. Flutter autentica al usuario mediante Firebase Authentication.
+2. Firebase entrega un ID Token JWT al cliente.
+3. Flutter envía el token al backend mediante `Authorization: Bearer <token>`.
+4. Spring Boot valida el token mediante Firebase Admin SDK y aplica las reglas de Spring Security.
+5. El UID validado permite asociar la identidad Firebase con el usuario local en PostgreSQL.
 
-El backend valida los ID Tokens mediante Firebase Admin y utiliza Spring Security para proteger las rutas que requieren autenticación y autorización.
+Las contraseñas no se almacenan directamente en la base de datos del proyecto.
 
-Las contraseñas de los usuarios no se almacenan directamente en la base de datos del proyecto.
+### Mecanismos de protección
 
-## Servicios e integraciones
+- Backend stateless, validación de tokens y control de acceso basado en identidad, roles y propiedad de los recursos (ownership).
+- Protección de perfiles privados, política de bloqueo y rutas personales `/me`.
+- Variables sensibles fuera del código fuente; exclusiones mediante `.gitignore` y `.dockerignore`.
+- Credenciales privadas de Firebase Admin montadas en modo de solo lectura durante la ejecución con Docker.
+- Build Secrets para entregar la configuración web durante la compilación sin usar argumentos de compilación para las claves.
+- Red interna de Docker y puerto del backend sin publicación directa en el equipo anfitrión.
+- Nginx como proxy inverso y acceso público HTTPS mediante Cloudflare Tunnel, sin abrir puertos en el router.
 
-### Google Books API
+Nginx y Cloudflare reducen la exposición directa del backend, pero no reemplazan su autenticación ni autorización. La API sigue siendo accesible a través del proxy. Las claves que utiliza Flutter Web pueden ser visibles en el cliente compilado y deben contar con las restricciones correspondientes; Build Secrets no las convierte en secretos del navegador.
 
-Se utiliza para:
+## 5. Configuración inicial
 
-- búsqueda de libros;
-- consulta de información bibliográfica;
-- obtención de metadatos;
-- integración de libros externos al catálogo.
+Clonar el repositorio y abrir su carpeta raíz:
 
-### Gemini API
+```bash
+git clone <URL_DEL_REPOSITORIO>
+cd Mena_Zapata_Cortes-Monroy_Capitulo-0-
+```
 
-Se utiliza como apoyo para:
+También puede descargarse mediante **Download ZIP** desde GitHub. Ajustar el nombre de la carpeta según el directorio local.
 
-- recomendaciones;
-- descubrimiento de libros;
-- asistencia literaria;
-- apoyo al proceso de escritura;
-- chat contextual relacionado con literatura y obras del usuario.
+### Archivos de configuración
 
-La lógica de recomendaciones del proyecto no depende exclusivamente de Gemini, ya que también existe lógica propia de filtrado, puntuación, deduplicación y diversidad.
+Antes de ejecutar el proyecto, preparar los archivos locales y las credenciales correspondientes. Los archivos `.env.example` disponibles sirven como referencia; no deben contener valores privados reales.
 
-### Geoapify
+| Archivo | Configuración |
+|---|---|
+| `backend/.env.local` | Conexión a PostgreSQL, Firebase Admin y servicios del backend. |
+| `android/.env.local` | Claves de Geoapify y CARTO. |
+| `android/config/firebase_web.local.json` | Configuración Firebase para Flutter Web. |
+| JSON privado de Firebase Admin | Credenciales de cuenta de servicio; se recomienda mantenerlo fuera del repositorio. |
 
-Se utiliza para obtener puntos de interés relacionados con espacios físicos de lectura.
+Variables del backend:
 
-### flutter_map
+```text
+DB_URL
+DB_USERNAME
+DB_PASSWORD
+FIREBASE_PROJECT_ID
+GOOGLE_APPLICATION_CREDENTIALS
+GOOGLE_BOOKS_API_KEY
+GEMINI_API_KEY
+GEMINI_MODEL
+APP_CORS_ALLOWED_ORIGINS
+```
 
-Se utiliza como componente principal para visualizar mapas dentro de la aplicación.
+`GOOGLE_APPLICATION_CREDENTIALS` debe apuntar al JSON privado de Firebase Admin. Las variables asociadas a servicios externos se configuran según las funcionalidades utilizadas. `APP_CORS_ALLOWED_ORIGINS` se utiliza para el método tradicional cuando frontend y backend tienen orígenes diferentes; Docker Compose configura su propio valor para el despliegue de mismo origen.
 
-El sistema utiliza teselas cartográficas basadas en OpenStreetMap y CARTO.
+Variables del frontend (`android/.env.local`):
 
-### Geolocator
+```text
+GEOAPIFY_KEY
+CARTO_KEY
+```
 
-Permite obtener la ubicación del usuario cuando este concede los permisos correspondientes.
+Durante la compilación web se entregan a Flutter como `GEOAPIFY_API_KEY` y `CARTO_API_KEY`, respectivamente.
 
-### mobile_scanner
+**No subir archivos `.env.local`, claves privadas ni credenciales al repositorio.** Los archivos `.env.local` deben utilizar sintaxis compatible con Bash.
 
-Se utiliza para el escaneo de códigos EAN-13 asociados a ISBN.
+## 6. Instrucciones para ejecutar el proyecto localmente
 
-La aplicación procesa códigos de 13 dígitos y permite identificar códigos con prefijos ISBN 978 y 979.
+El proyecto cuenta con dos métodos de ejecución: Docker para levantar la aplicación web de forma automatizada, y el método tradicional para el desarrollo sin contenedores. Ambos requieren la configuración inicial del apartado anterior.
 
-### Gutendex
+### 6.1. Ejecución con Docker (Web)
 
-Se utiliza como fuente de metadatos para el catálogo de obras gratuitas.
+**Requisitos:**
 
-### EPUB
+- Docker Desktop en ejecución o Docker Engine con Docker Compose v2 o posterior.
+- Git y Bash (Git Bash en Windows; Bash en Linux/macOS).
+- Conexión a Internet y acceso a los servicios externos configurados.
 
-La aplicación permite importar, validar y leer archivos EPUB.
+No es necesario instalar Java, Maven, Flutter, Nginx ni Cloudflared en el equipo anfitrión. El procedimiento se ha probado en Windows con Docker Desktop y Git Bash; otros sistemas no se han validado de extremo a extremo.
 
-También dispone de almacenamiento local diferenciado según plataforma.
+#### Paso 1. Iniciar la aplicación
 
-### TXT
+Desde la raíz del proyecto, ejecutar:
 
-La aplicación permite importar y leer documentos de texto de manera local.
+```bash
+bash docker-local.sh
+```
 
-### Speech to Text
+El script carga la configuración local, construye las imágenes e inicia los tres servicios: backend, frontend y Cloudflare Tunnel. La compilación utiliza Java 25 y Flutter 3.47.4; no ejecuta automáticamente la suite de pruebas del backend.
 
-El proyecto incluye funcionalidades de dictado por voz como apoyo dentro de herramientas de escritura.
+La aplicación estará disponible localmente en <http://localhost:7358>. Para comprobar la conexión entre Nginx, Spring Boot y PostgreSQL, consultar <http://localhost:7358/api/health> una vez iniciado el backend.
 
----
+#### Paso 2. Obtener el enlace público (opcional)
 
-# Herramientas de desarrollo y gestión
+Desde la raíz del proyecto, ejecutar:
 
-El proyecto utiliza distintas herramientas para desarrollo, pruebas, coordinación y diseño:
+```bash
+bash docker-local.sh logs cloudflared
+```
 
-- Git
-- GitHub
-- GitHub Projects / Trello
-- Visual Studio Code
-- Android Studio
-- Figma
-- Discord
-- Postman
-- Flutter Test
-- JUnit
-- Mockito
-- MockMvc
+Copiar la URL `https://...trycloudflare.com` generada en los registros.
 
-Postman se ha utilizado como herramienta de apoyo durante el desarrollo y validación de servicios.
+#### Paso 3. Autorizar el dominio en Firebase y acceder
 
-Las pruebas automatizadas principales se encuentran implementadas mediante Flutter Test y herramientas de prueba del ecosistema Java y Spring.
+Para utilizar el enlace público:
 
----
+1. Ingresar a [Firebase Console](https://console.firebase.google.com/) y seleccionar el proyecto correspondiente.
+2. Acceder a **Authentication → Settings → Authorized domains**.
+3. Agregar el dominio generado por Cloudflare, sin `https://` ni rutas.
+4. Abrir el enlace HTTPS en un navegador o celular.
 
-# Integrantes y roles
+El túnel es gratuito y temporal, no requiere comprar un dominio ni garantiza disponibilidad permanente. Si cambia la URL, se deberá autorizar el nuevo dominio en Firebase cuando corresponda. No es necesario modificar `API_BASE_URL`, recompilar Flutter ni actualizar CORS por cada nuevo enlace. El equipo anfitrión debe permanecer encendido y conectado a Internet, con los contenedores en ejecución.
+
+#### Paso 4. Detener la aplicación
+
+```bash
+bash docker-local.sh down
+```
+
+Detiene y elimina los contenedores y la red de Compose, conservando las imágenes, la caché de compilación y los datos de Neon y Firebase. El enlace temporal deja de estar disponible.
+
+### 6.2. Ejecución tradicional (sin Docker)
+
+El proyecto conserva el método de desarrollo tradicional. Para utilizarlo se requiere Flutter SDK, Dart SDK, JDK 25, Maven o Maven Wrapper, Git, un navegador compatible o emulador/dispositivo Android y la configuración de servicios externos indicada anteriormente.
+
+#### Backend
+
+Desde la raíz, en una terminal Bash:
+
+```bash
+cd backend
+set -a
+source .env.local
+set +a
+mvn spring-boot:run
+```
+
+Alternativamente, después de cargar las variables, ejecutar Maven Wrapper con `./mvnw spring-boot:run` en Linux/macOS o `mvnw.cmd spring-boot:run` en Windows CMD, con las variables configuradas en el entorno correspondiente.
+
+Spring Boot utiliza el puerto 8080. Se puede consultar su estado en <http://localhost:8080/api/health>.
+
+#### Frontend
+
+Desde otra terminal, en la raíz del proyecto:
+
+```bash
+cd android
+flutter doctor
+flutter pub get
+flutter devices
+```
+
+Para ejecutar Flutter Web en Chrome con una URL HTTPS válida del backend:
+
+```bash
+set -a
+source .env.local
+set +a
+flutter run -d chrome \
+  --dart-define=API_BASE_URL="https://URL_DEL_BACKEND" \
+  --dart-define=GEOAPIFY_API_KEY="$GEOAPIFY_KEY" \
+  --dart-define=CARTO_API_KEY="$CARTO_KEY" \
+  --dart-define-from-file=config/firebase_web.local.json
+```
+
+Reemplazar la URL de ejemplo por la dirección real del backend. Si el frontend y la API utilizan orígenes distintos, configurar `APP_CORS_ALLOWED_ORIGINS` en el backend con el origen exacto del frontend y autorizar el dominio web en Firebase cuando corresponda.
+
+Para Android, utilizar `flutter run` con el dispositivo seleccionado y la configuración de Firebase, API REST y servicios correspondiente a esa plataforma. Las funciones de ubicación y cámara requieren los permisos aplicables.
+
+Docker es una alternativa de ejecución web, no un requisito para el desarrollo nativo. El arranque tradicional del backend está comprobado; queda pendiente repetir la prueba funcional completa del frontend tradicional tras la integración de Docker.
+
+## 7. Pruebas y estado actual
+
+- **Frontend:** Flutter Test para autenticación, navegación, biblioteca, recomendaciones, EPUB, Gutendex, perfiles, géneros, bloqueo de usuarios y Writer.
+- **Backend:** JUnit, Mockito, MockMvc y pruebas de integración, endpoints, seguridad y migraciones.
+- **Infraestructura:** construcción e inicio de los tres servicios mediante Docker Compose, comprobación HTTP 200 de `/api/health`, pruebas de uso local y acceso desde un celular mediante Cloudflare Tunnel. También se verificó el arranque del backend sin Docker.
+
+Algunas pruebas del backend utilizan H2 en modo compatible con PostgreSQL. Existen diferencias entre ambos motores, especialmente en determinadas características SQL; por ello no se afirma que todas las pruebas pasen en todos los entornos.
+
+Capítulo 0 cuenta con un núcleo funcional integrado y demostrable. Persisten alcances parciales o dependencias del entorno, especialmente en sincronización de ciertos datos locales, moderación administrativa integral y compatibilidad entre plataformas. La dockerización web está implementada y probada para demostración; no constituye un despliegue productivo permanente ni una certificación para operación comercial.
+
+## 8. Integrantes y roles
 
 | Integrante | Rol principal |
 |---|---|
@@ -173,619 +311,32 @@ Las pruebas automatizadas principales se encuentran implementadas mediante Flutt
 | Eduardo Alfredo Cortes-Monroy Castro | Backend & Base de Datos |
 | Constanza Belen Mena Aldana | Integración de Servicios, QA & Documentación |
 
-El proyecto fue desarrollado de manera colaborativa.
+El proyecto fue desarrollado de manera colaborativa. Aunque cada integrante tuvo áreas principales de responsabilidad, los tres participaron en tareas de frontend, backend, base de datos, integraciones, pruebas, documentación y validación del producto.
 
-Aunque cada integrante tuvo áreas principales de responsabilidad, los tres integrantes participaron en diferentes tareas relacionadas con frontend, backend, base de datos, integraciones, pruebas, documentación y validación del producto.
+## 9. Metodología y flujo de trabajo
 
----
+El equipo utiliza **Kanban**, organizando las tareas en Backlog, En progreso, En revisión y Terminado. El desarrollo se complementa con Git, ramas de trabajo, Pull Requests y revisión de cambios.
 
-# Metodología de trabajo
+| Rama | Propósito |
+|---|---|
+| `main` | Versiones estables. |
+| `develop` | Integración de cambios. |
+| `feature/*` | Nuevas funcionalidades. |
+| `bug-fix/*` | Correcciones. |
+| `hotfix/*` | Correcciones urgentes. |
 
-El equipo utilizó una metodología de trabajo basada en **Kanban** para organizar y dar seguimiento a las tareas.
+Flujo habitual: rama de trabajo → Pull Request → `develop` → validación → `main`.
 
-Las tareas fueron distribuidas mediante estados como:
+La revisión y el squash forman parte del flujo acordado por el equipo; pueden existir merges de sincronización entre ramas principales.
 
-- Backlog
-- En progreso
-- En revisión
-- Terminado
+### Convención de commits
 
-El desarrollo se complementó con un flujo de control de versiones basado en ramas de trabajo, Pull Requests y revisión de cambios antes de su integración.
+| Prefijo | Propósito |
+|---|---|
+| `feat:` | Nueva funcionalidad. |
+| `fix:` | Corrección de errores. |
+| `docs:` | Documentación. |
+| `test:` | Pruebas. |
+| `refactor:` | Reorganización sin cambios funcionales. |
+| `chore:` | Configuración o mantenimiento. |
 
----
-
-# Arquitectura de la solución
-
-Capítulo 0 utiliza una arquitectura **cliente-servidor**.
-
-La aplicación Flutter funciona como cliente y se comunica mediante HTTP con una API REST desarrollada en Java y Spring Boot.
-
-La arquitectura principal puede representarse de la siguiente forma:
-
-```text
-Cliente
-Flutter + Dart
-Web / Android
-      │
-      │ HTTP / JSON
-      ▼
-API REST
-Java + Spring Boot
-      │
-      ├── Controller
-      ├── Service
-      ├── Repository
-      ├── Entity / Model
-      ├── DTO / Mapper
-      └── Security
-      │
-      ▼
-Spring Data JPA / Hibernate
-      │
-      ▼
-PostgreSQL
-Neon
-```
-
-## Capas del backend
-
-### Controller
-
-Gestiona las solicitudes HTTP y expone los endpoints de la API REST.
-
-### Service
-
-Contiene la lógica de negocio, reglas de validación, autorización y coordinación entre distintas partes del sistema.
-
-### Repository
-
-Gestiona las operaciones de acceso y persistencia de datos mediante Spring Data JPA y consultas específicas cuando corresponde.
-
-### Entity / Model
-
-Representa los datos persistidos en la base de datos y los modelos principales del dominio.
-
-### DTO
-
-Define los contratos de entrada y salida utilizados por la API.
-
-Permite controlar qué información es recibida o expuesta.
-
-### Security
-
-Gestiona autenticación, autorización y validación de identidad mediante Spring Security y Firebase Admin.
-
----
-
-# Flujo de autenticación
-
-El flujo general de autenticación puede representarse de la siguiente manera:
-
-```text
-Usuario
-   │
-   ▼
-Flutter
-   │
-   ▼
-Firebase Authentication
-   │
-   │ ID Token JWT
-   ▼
-Flutter
-   │
-   │ Authorization: Bearer <token>
-   ▼
-Spring Boot
-   │
-   ▼
-Firebase Admin
-Validación del token
-   │
-   ▼
-Usuario local
-PostgreSQL
-```
-
-Firebase Authentication gestiona la identidad del usuario.
-
-El backend utiliza el UID validado para relacionar la identidad Firebase con el usuario almacenado en PostgreSQL.
-
----
-
-# Servicios externos
-
-Además de la API principal, la solución utiliza servicios externos.
-
-```text
-Flutter
- ├── Firebase Authentication
- ├── Geoapify
- ├── OpenStreetMap / CARTO
- ├── Gutendex
- └── almacenamiento local EPUB / TXT
-
-Spring Boot
- ├── Google Books API
- └── Gemini API
-```
-
-No todas las integraciones externas forman parte del mismo flujo de persistencia.
-
-Por ejemplo, los archivos EPUB y TXT importados por el usuario pueden mantenerse localmente y no necesariamente se almacenan en PostgreSQL.
-
----
-
-# Base de datos
-
-El esquema de base de datos se administra mediante migraciones Flyway.
-
-Actualmente existen migraciones desde:
-
-```text
-V1
-...
-V19
-```
-
-Entre las principales estructuras implementadas se encuentran:
-
-- usuarios;
-- libros;
-- biblioteca;
-- seguidores;
-- notificaciones;
-- obras independientes;
-- roles;
-- solicitudes de verificación;
-- clubes de lectura;
-- membresías;
-- favoritos;
-- obras guardadas;
-- comentarios;
-- respuestas;
-- likes;
-- reportes;
-- reseñas;
-- bloqueos de usuarios.
-
-La base de datos física implementada puede diferir del modelo conceptual inicial del proyecto debido a decisiones tomadas durante el desarrollo.
-
----
-
-# Funcionalidades principales implementadas
-
-## Autenticación
-
-- Registro con correo y contraseña.
-- Inicio de sesión.
-- Inicio de sesión mediante Google.
-- Recuperación de contraseña.
-- Verificación de correo.
-- Modo invitado.
-
-## Biblioteca
-
-- Agregar libros.
-- Estados de lectura:
-  - Por leer.
-  - Leyendo.
-  - Leído.
-- Formato de lectura.
-- Página actual.
-- Favoritos.
-- Guardado de obras independientes.
-- Meta anual de lectura.
-
-## Perfil
-
-- Perfil de usuario.
-- Edición de perfil.
-- Perfil público o privado.
-- Seguidores.
-- Seguidos.
-- Solicitudes de seguimiento.
-- Estado lector.
-- Estadísticas de géneros.
-- Bloqueo y desbloqueo de usuarios.
-
-## Comunidad
-
-- Comentarios.
-- Respuestas.
-- Likes.
-- Reseñas.
-- Calificaciones.
-- Reseñas públicas, privadas o anónimas.
-- Reportes de contenido.
-
-## Escritura
-
-- Creación de obras.
-- Gestión de capítulos.
-- Edición.
-- Publicación.
-- Comunidad de obras independientes.
-- Asistencia mediante Gemini.
-- Chat literario contextual.
-
-## Lectura digital
-
-- Importación de TXT.
-- Importación de EPUB.
-- Validación de archivos EPUB.
-- Lectura local.
-- Biblioteca de obras gratuitas.
-
-## Clubes
-
-- Creación de clubes.
-- Inscripción de usuarios.
-- Clubes presenciales u online.
-- Fecha y hora de reunión.
-- Verificación de organizadores.
-
-## Mapas
-
-- Geolocalización.
-- Visualización de puntos lectores.
-- Consulta de espacios mediante Geoapify.
-- Mapa con flutter_map.
-
-## Escáner ISBN
-
-- Escaneo mediante cámara.
-- Lectura EAN-13.
-- Identificación de ISBN 978 y 979.
-- Consulta del libro asociado.
-
-## Notificaciones
-
-La aplicación dispone de notificaciones internas almacenadas en el sistema.
-
-Actualmente no se presenta como una funcionalidad de notificaciones push.
-
----
-
-# Recomendaciones
-
-El proyecto implementa un sistema de recomendaciones que combina distintos mecanismos.
-
-Entre ellos:
-
-- análisis de información de la biblioteca;
-- identificación de preferencias;
-- búsqueda de candidatos;
-- filtrado;
-- puntuación;
-- eliminación de duplicados;
-- diversidad de resultados;
-- utilización opcional de Gemini como apoyo.
-
-El sistema busca entregar recomendaciones explicables y evitar presentar múltiples ediciones equivalentes de una misma obra como recomendaciones diferentes.
-
----
-
-# Seguridad
-
-Entre los mecanismos implementados se encuentran:
-
-- Firebase Authentication.
-- Validación de tokens JWT mediante Firebase Admin.
-- Spring Security.
-- Backend stateless.
-- Control de ownership.
-- Control de perfiles privados.
-- Política de bloqueo entre usuarios.
-- Restricción de operaciones personales mediante rutas `/me`.
-- Roles administrativos almacenados en base de datos.
-- Variables sensibles configuradas mediante entorno.
-
-Las claves, tokens y credenciales privadas no deben almacenarse directamente en el repositorio.
-
----
-
-# Instrucciones para ejecutar el proyecto localmente
-
-## Requisitos previos
-
-Antes de ejecutar el proyecto se debe contar con:
-
-- Git
-- Visual Studio Code y/o Android Studio
-- Flutter SDK
-- Dart SDK
-- JDK 25
-- Maven
-- Navegador compatible y/o emulador Android
-- Configuración necesaria para Firebase
-- Variables de entorno requeridas por backend y servicios externos
-
-Para verificar Flutter:
-
-```bash
-flutter doctor
-```
-
----
-
-# Clonar el repositorio
-
-```bash
-git clone <URL_DEL_REPOSITORIO>
-cd Mena_Zapata_Cortes-Monroy_Capitulo-0-
-```
-
-También es posible descargar el repositorio mediante la opción **Download ZIP** disponible en GitHub.
-
----
-
-# Ejecutar la aplicación Flutter
-
-Ingresar a la carpeta:
-
-```bash
-cd android
-```
-
-Instalar dependencias:
-
-```bash
-flutter pub get
-```
-
-Verificar dispositivos:
-
-```bash
-flutter devices
-```
-
-Ejecutar:
-
-```bash
-flutter run
-```
-
-Dependiendo del entorno seleccionado pueden ser necesarias configuraciones adicionales relacionadas con Firebase, API REST, ubicación, cámara y servicios externos.
-
----
-
-# Ejecutar el backend
-
-Ingresar a la carpeta:
-
-```bash
-cd backend
-```
-
-Verificar Java:
-
-```bash
-java -version
-```
-
-Ejecutar utilizando Maven Wrapper:
-
-### Windows
-
-```bash
-mvnw.cmd spring-boot:run
-```
-
-### Linux / macOS
-
-```bash
-./mvnw spring-boot:run
-```
-
-También puede utilizarse Maven instalado localmente:
-
-```bash
-mvn spring-boot:run
-```
-
----
-
-# Configuración de base de datos
-
-El backend utiliza variables de entorno para conectarse a PostgreSQL.
-
-Entre las variables principales se encuentran:
-
-```text
-DB_URL
-DB_USERNAME
-DB_PASSWORD
-```
-
-La base de datos puede estar alojada en Neon u otra instancia compatible con PostgreSQL.
-
-Flyway gestiona las migraciones del esquema al iniciar el entorno correspondiente.
-
----
-
-# Configuración de servicios externos
-
-Según las funcionalidades que se deseen utilizar, pueden ser necesarias credenciales o configuraciones para:
-
-- Firebase Authentication.
-- Firebase Admin.
-- Google Books API.
-- Gemini API.
-- Geoapify.
-- PostgreSQL / Neon.
-
-Las credenciales reales no deben incluirse directamente en el repositorio.
-
-Los archivos `.env.example` permiten documentar la estructura esperada sin almacenar secretos reales.
-
----
-
-# Docker
-
-El repositorio incluye una configuración Docker orientada principalmente al frontend web.
-
-Actualmente se dispone de:
-
-- Dockerfile para Flutter web.
-- Nginx para servir la aplicación compilada.
-- Configuración de fallback para SPA.
-- Endpoint de health estático de Nginx.
-
-La configuración Docker actual no representa una orquestación completa de frontend, backend y base de datos.
-
-Spring Boot se ejecuta como servicio separado y PostgreSQL puede utilizarse mediante una instancia externa como Neon.
-
----
-
-# Flujo de trabajo con Git
-
-El proyecto utiliza un flujo de trabajo basado en ramas.
-
-## Ramas principales
-
-### main
-
-Contiene versiones consideradas estables del proyecto.
-
-### develop
-
-Se utiliza como rama de integración de cambios.
-
-## Ramas temporales
-
-Según el tipo de trabajo se pueden utilizar ramas como:
-
-```text
-feature/*
-bug-fix/*
-hotfix/*
-```
-
-Ejemplos:
-
-```text
-feature/login
-feature/perfil
-feature/recomendaciones
-bug-fix/error-autenticacion
-hotfix/correccion-produccion
-```
-
----
-
-# Pull Requests
-
-El equipo utiliza Pull Requests para revisar e integrar cambios.
-
-Un flujo habitual es:
-
-```text
-feature/*
-    │
-    ▼
-Pull Request
-    │
-    ▼
-develop
-    │
-    ▼
-validación
-    │
-    ▼
-main
-```
-
-El historial del proyecto evidencia el uso de ramas feature, Pull Requests, releases e integraciones entre ramas.
-
-El uso de revisión y squash forma parte del flujo acordado por el equipo, aunque pueden existir merges de sincronización entre ramas principales.
-
----
-
-# Convención de commits
-
-Los commits utilizan prefijos orientados a identificar el tipo de cambio.
-
-- `feat:` nueva funcionalidad.
-- `fix:` corrección.
-- `docs:` documentación.
-- `test:` pruebas.
-- `refactor:` reorganización sin cambio funcional.
-- `chore:` configuración o mantenimiento.
-
-Ejemplos:
-
-```text
-feat: agregar bloqueo de usuarios
-fix: corregir persistencia del estado lector
-docs: actualizar arquitectura del proyecto
-test: agregar pruebas de recomendaciones
-refactor: reorganizar servicio de usuarios
-chore: actualizar dependencias
-```
-
----
-
-# Pruebas
-
-El proyecto dispone de pruebas tanto en frontend como en backend.
-
-## Frontend
-
-Se utilizan pruebas Flutter para validar, entre otros:
-
-- autenticación;
-- navegación;
-- biblioteca;
-- recomendaciones;
-- EPUB;
-- Gutendex;
-- perfiles;
-- géneros;
-- bloqueo de usuarios;
-- Writer.
-
-## Backend
-
-Se utilizan herramientas como:
-
-- JUnit;
-- Mockito;
-- MockMvc;
-- pruebas de integración;
-- pruebas de endpoints;
-- pruebas de seguridad;
-- pruebas de migraciones.
-
-Algunas pruebas utilizan H2 en modo compatible con PostgreSQL.
-
-Sin embargo, existen diferencias entre H2 y PostgreSQL, especialmente para determinadas características SQL, por lo que no todas las pruebas locales equivalen a una validación completa sobre PostgreSQL.
-
-Por esta razón, el proyecto no afirma que la totalidad de las pruebas se encuentre libre de fallos en todos los entornos.
-
----
-
-# Estado actual del proyecto
-
-Capítulo 0 cuenta con un núcleo funcional integrado que incluye:
-
-- frontend Flutter;
-- backend Spring Boot;
-- persistencia PostgreSQL;
-- autenticación Firebase;
-- biblioteca;
-- catálogo;
-- comunidad;
-- autopublicación;
-- clubes de lectura;
-- mapas;
-- escáner ISBN;
-- lectura EPUB y TXT;
-- obras gratuitas;
-- recomendaciones;
-- integración con Gemini;
-- seguridad y control de acceso.
-
-Algunas funcionalidades continúan teniendo alcances parciales o dependencias específicas del entorno, especialmente en áreas como despliegue Docker completo, sincronización de ciertos datos locales, moderación administrativa integral y compatibilidad entre plataformas.
-
-El proyecto debe entenderse como una solución funcional y demostrable, pero no como un sistema productivo completamente cerrado o certificado para operación comercial.
